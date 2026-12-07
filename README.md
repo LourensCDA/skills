@@ -46,6 +46,7 @@ Each skill is a folder with a `SKILL.md` file. Copy the ones you want; none of t
 | - | - | - |
 | [setup-audit](skills/setup-audit/SKILL.md) | Read-only audit of a Claude Code setup: `claude doctor`, plain-text secrets in config, failing or duplicate MCP servers, skills that don't load, broken rule links, drift between copies of a skill, and stale or conflicting instructions (with `/doctor prompt-audit`). Written for Windows and PowerShell. | |
 | [video-review](skills/video-review/SKILL.md) | Turns YouTube videos or long transcripts into a checked list of changes worth making to your skills, rules and settings. | A browser tool for YouTube transcripts |
+| [tool-shelf](skills/tool-shelf/SKILL.md) | A checked shelf of outside agent skills and open-source apps (web design, diagrams, SEO, media, self-hosting), with install commands, licences and cautions. Links to them; copies nothing. | |
 
 ## Install in Claude Code
 
