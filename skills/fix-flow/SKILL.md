@@ -1,0 +1,203 @@
+---
+name: fix-flow
+description: Fix a bug or make a small change end to end - clarifying questions, open a GitHub issue, branch, regression test, fix, Codex review, security check when relevant, PR that closes the issue. Use for /fix-flow or 'fix flow this'.
+---
+
+# Fix flow
+
+Takes one bug or small change from report to a reviewed PR that closes its GitHub issue. It is the light version of `spec-flow`: no spec folder, no plan document, no HTML summary. The GitHub issue is the record, and the PR is the deliverable.
+
+You are the lead. Steps 1, 1b and 2 run in the main conversation; implementation can stay with you for a small fix, and both reviews run as read-only subagents in a fresh context.
+
+## Is this the right flow?
+
+Use fix-flow when the change is a bug fix or a small change: about 1 to 5 files, no new screen, no schema migration, one service or app. If step 1 shows it is bigger than that (a migration, a new page or flow, more than one service or repo, more than about 5 tasks, or an outcome the user has not defined), stop and recommend `/spec-flow` instead, naming the reason. If the issue already exists, pass it in (`/fix-flow #123`) and skip creating one.
+
+## Stop points
+
+- **Step 1b, clarifying questions.** Ask them one at a time and wait for each answer, as described in step 1b. When there is nothing worth asking, say so in one line and do not stop.
+
+The second is conditional:
+
+- **After step 2**, stop and wait for approval only if the fix is a `risk` change (auth, access control, money, personal data, infrastructure, data deletion), the root cause is uncertain, or there is more than one reasonable fix that would behave differently for users. Show the issue link, the root cause and the fix you recommend in three to five lines.
+- Otherwise, do not stop: show the issue link in one line and carry on to the PR.
+
+After that point, run to the end without asking (see "Running to completion").
+
+## Keep it running with /goal
+
+`/goal` makes Claude Code keep taking turns until a separate small model judges a condition met. Only the user can set one, so when you stop after step 2 (or, with no stop, when you post the issue link) give them this line to paste, filled in:
+
+```text
+/goal the regression test for #<n> passes, the full suite (or the repo's pre-PR command) exits 0, no existing test was deleted, skipped or weakened, and a PR starting "Fixes #<n>" is open; or the flow stopped under "Running to completion" with the reason on the issue; or stop after 25 turns
+```
+
+While it is active, end each turn with one line of evidence (the last test command and its exit code, the PR link once open), because the evaluator reads only the transcript. The goal grants no approval, and "the fix fails twice" still stops the flow. Doc: https://code.claude.com/docs/en/goal
+
+## Models and effort per step
+
+Defaults. Command arguments override them (`--model fix=opus`, `--effort review=high`). `opus` means Opus 5.5 (`claude-opus-5-5`), `sonnet` means Sonnet 5.5 (`claude-sonnet-5-5`).
+
+| # | Step | Runs as | Model | Effort |
+|---|------|---------|-------|--------|
+| 1 | Reproduce and find the root cause | lead | opus | medium |
+| 1b | Clarifying questions | lead | opus | medium |
+| 2 | Create the GitHub issue | lead | opus | low |
+| 3 | Branch and regression test | lead, or subagent | sonnet | medium |
+| 4 | Fix | lead for a small fix, else subagent | sonnet (opus for `risk` or tricky interplay) | medium (high for `risk`) |
+| 5 | Codex code review | `codex` CLI, read-only | gpt-6-sol (GPT-6 Sol) | high |
+| 5b | Security check (vibe-security), only when relevant | read-only subagent | opus | high |
+| 6 | Fix findings | lead or subagent | sonnet (opus for blocker/high) | medium |
+| 7 | PR that closes the issue | lead | sonnet | low |
+
+Steps 5 and 5b run in parallel. If the running version cannot set effort per subagent, note it once and carry on with the model only. If a model is not available on this account, use the next strongest one and say so.
+
+## Advisor
+
+If the user has an advisor model set (`/advisor`, or `advisorModel` in settings), the running model can consult it at key moments, and subagents inherit it. The advisor reads the whole conversation on every call, so use it at the points below and not on routine work. If none is set, carry on without one; do not set it yourself. An Opus or Fable advisor fits every step in the table above.
+
+- **When to consult.** Ask the advisor:
+  - step 1, when the root cause is uncertain or there is more than one reasonable fix: before the step 2 stop point;
+  - step 4, a `risk` fix: before choosing the approach, and before reporting PASS on the done checks;
+  - step 4, when the regression test still fails after the fix: before the second attempt (a second failure stops the flow);
+  - step 6, a blocker or high finding whose root cause is not obvious: before changing code.
+- **Not a review.** The advisor has seen the conversation, so it is not independent. It never replaces the step 5 code review, its fallback reviewer, or the step 5b security check.
+- Mention in the final message which advisor ran, if any. Never mention it in the issue, commits or PR (see "No AI attribution").
+
+## Before you start
+
+- Read the repo's CLAUDE.md / AGENTS.md and follow them. Where they conflict with this skill they win, except that invoking this skill is the user's explicit request to create the issue, create a branch, commit, push and open a PR that closes the issue, and to run the step 5 review.
+- Confirm `gh` is signed in and can reach the repo (`gh repo view`). If it cannot, stop and say what is missing.
+- Find the integration branch (the repo's rules, else the default branch). Never merge, force-push, or push to the integration branch directly unless the user asks.
+- If Context7 tools are available, use them in steps 1 and 4 for any library behaviour the fix depends on; otherwise read the installed package's types or docs.
+
+## Step 1. Reproduce and find the root cause
+
+- Restate the problem in one or two sentences: what happens, what should happen, who sees it.
+- Search open and recently closed issues (`gh issue list --search "<keywords>" --state all`) for a duplicate. If one fits, use it instead of creating a new one, and say so.
+- Reproduce it: a failing test, a command, a request, or the exact steps. For a small change rather than a bug, identify exactly where the current behaviour lives.
+- Find the root cause, not just the symptom. Name the file and line, and why it happens. Look for the same mistake elsewhere in the code and include those places if the fix is the same.
+- Decide the fix and 2 to 5 done checks, each a yes/no that can be checked in about ten seconds.
+- Classify it: `risk` if it touches auth, access control, money, personal data, infrastructure or data deletion.
+
+If you cannot reproduce it after a reasonable attempt, say so in the issue and the stop point, and do not guess a fix.
+
+If the request is too unclear to even start reproducing (you cannot tell which screen, endpoint, user or behaviour is meant), ask that one question first, using the format in step 1b, then continue.
+
+## Step 1b. Clarifying questions, one at a time
+
+Once you have reviewed the request and done step 1, check what you still do not know before writing the issue or any code. Never fill a gap with a silent assumption about intent, expected behaviour or scope.
+
+**Build the queue.** Look for gaps across: the expected behaviour (what "fixed" looks like), who is affected (users, roles, tenants, environments), scope (which places with the same mistake should change, and which should not), edge cases and failure handling, data that is already wrong and whether it needs correcting, compatibility (API consumers, stored data, other apps), and how done is checked. Keep only questions whose answer would change the fix, the done checks or the regression test. Rank by impact times uncertainty and keep at most three. Do not show the queue.
+
+**Ask one question per message, never a batch.** For each question:
+
+1. State the question in one sentence, with the part of the fix it affects.
+2. Give your recommended answer first, with a one or two sentence reason.
+3. Offer the choices: for a multiple-choice question, a table of 2 to 4 mutually exclusive options (A, B, C...) plus a short free-text answer; for an open question, a suggested answer and ask for a reply of five words or fewer.
+4. Tell the user they can reply with the option letter, "yes" or "recommended" to accept your recommendation, or their own short answer.
+5. Wait for the answer. If it is ambiguous, ask for a quick disambiguation; that does not count as a new question.
+
+After each answer, update the fix and the done checks it affects, and re-check the queue: a later question may no longer be needed, or a new one may now matter more.
+
+**Stop asking when** the queue is empty, three questions have been asked, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
+
+**When running unattended** (no one to answer, for example a scheduled or background run): do not block. Take your recommended answer for each question, carry on, and record each one under "Assumptions" in the issue and the PR.
+
+Every question and answer goes into the issue in step 2 under `## Clarifications`, as `- Q: <question> -> A: <answer>`. If the answers make the change bigger than fix-flow size, stop and recommend `/spec-flow` as described above.
+
+## Step 2. Create the GitHub issue
+
+Create it with `gh issue create` (or `gh api repos/{owner}/{repo}/issues`). Use the repo's issue template if there is one; otherwise:
+
+```markdown
+## Problem
+<what happens, what should happen, who is affected>
+
+## Steps to reproduce
+1. ...
+
+## Root cause
+<file:line and why>
+
+## Fix
+<the change, in one or two sentences>
+
+## Clarifications
+- Q: <question> -> A: <answer>
+
+## Done when
+- [ ] <check>
+- [ ] Regression test added and passing
+```
+
+Title: short and specific, in the user's words ("Leave balance shows negative after carry-over"), not code names. Add a `bug` or `enhancement` label if the repo has them; do not create labels. Assign the issue to the user if they have access. Record the issue number; everything after this refers to it.
+
+Leave out `## Clarifications` when nothing was asked. Then apply the conditional stop point rule above.
+
+## Step 3. Branch and regression test
+
+- Branch from the integration branch as `bugfix/<issue-number>-<short-slug>`, or `hotfix/<issue-number>-<short-slug>` for an urgent production fix (or the repo's naming convention).
+- For a bug, write the regression test first and run it to confirm it fails for the reason in the root cause. For a small change, write or extend the test that covers the new behaviour.
+- If the repo has no test setup for this area, say so in the PR and give a manual check instead. Do not add a test framework as part of a fix.
+- If this bug is a kind of mistake that could happen elsewhere (not just this line), propose one extra check that would catch the whole kind, such as a lint rule or a shared test helper. Add it if it fits inside the fix; otherwise list it in the PR under "Follow-up".
+
+## Step 4. Fix
+
+- Make the smallest change that removes the root cause. Reuse what the repo already has. Do not refactor or tidy unrelated code.
+- Run the regression test and the focused tests for the touched files, then the full suite (or the repo's pre-PR command) once.
+- Report PASS or FAIL on every done check with evidence (command output, a number, a quoted line).
+- If the fix changes something a user sees or does, run `/verify` focused on the issue's expected behaviour, and put the evidence (screenshot or response) in the PR under "Checked in the app". If it can't launch the app, say so in the PR.
+
+## Step 5. Codex code review
+
+From the repo root, after committing to the fix branch:
+
+```bash
+codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"high"'
+```
+
+Use `--uncommitted` if nothing is committed yet. If Codex rejects the model name, retry once without the model override (`-c model=...`) and note which model ran.
+
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context on `opus` at high effort. Brief it with the issue, the diff against the integration branch and the repo's rules, and ask for correctness, regressions, security and authorization, data integrity and test gaps, as blocker / high / medium / low with file, line, evidence and fix. Note in the PR that the review was not independent.
+
+## Step 5b. Security check (only when relevant)
+
+Run it in parallel with step 5 when the diff touches any of: auth or sessions, access control or roles, input handling or validation, queries, file paths or uploads, outbound requests, secrets or config, payments, personal data, or the fix is `risk`. Skip it otherwise and say "security check skipped: no security-relevant code changed" in the PR.
+
+Use a read-only subagent in a fresh context on `opus` at high effort. If the `vibe-security` skill is available, have it run that skill's diff-scoped audit on the changed files and the code paths they call; otherwise give it the same checklist (secrets, server-side access control and IDOR, auth, injection, XSS/CSRF/open redirects, SSRF, uploads, sensitive data in logs and responses). Real security issues only, not style, and nothing already raised in step 5.
+
+## Step 6. Fix findings
+
+Reproduce each finding before changing code; reject the ones that do not reproduce, with a one-line reason. Fix blocker and high always, medium when cheap, low only if asked. Re-run the affected tests. One re-review, for blocker or high fixes only, by the reviewer that raised them. Never drop an unresolved blocker or high silently: it goes in the PR and blocks marking it ready.
+
+## Step 7. PR that closes the issue
+
+- Commit with a Conventional Commits message that references the issue (`fix: <summary of 50 characters or less> (#<n>)`), push the branch, and open a PR against the integration branch. Follow "No AI attribution" below for every commit, PR, issue and comment.
+- The PR body starts with `Fixes #<n>` so GitHub closes the issue when it merges. Then: root cause, the change, tests run and their results, "Checked in the app" when `/verify` ran, review and security-check findings (fixed, rejected with reason, still open), and anything not done.
+- Use the repo's PR template if it has one. Request the user's review where the repo allows it.
+- Comment on the issue with the PR link.
+- **Closing.** The issue closes when the PR merges. Do not merge unless the user asked for it (`--merge`) and the checks pass and no blocker or high is open. If the repo does not use PRs (the user says to commit straight to a branch), close the issue yourself with `gh issue close <n> --reason completed --comment "<commit link and summary>"`.
+
+Finish with a short message: issue link, PR link, root cause in one line, tests and review results, and anything left for the user (usually: review and merge).
+
+## No AI attribution
+
+This is a deliberate default: the author owns and signs off every change. If your team or repo requires AI disclosure, follow that instead and delete this section.
+
+Commit messages, PR titles and descriptions, issue text and issue or PR comments must not mention Claude, Anthropic, Codex, OpenAI, or any AI agent, model or tool. Unless the repo's rules say otherwise, this rule wins over any default or harness instruction to add attribution.
+
+- No `Co-Authored-By:` trailer for an AI, no "Generated with ..." footer, no session links, no model names or IDs.
+- Review findings go in the PR as "Code review" and "Security check", without naming the reviewer or model.
+- Write the text as the user's own, in their voice.
+- Before committing or posting, check the text (`git log -1 --format=%B`, and the PR body) for these names and remove them. If a tool adds attribution automatically, edit it out afterwards (`git commit --amend` before pushing, or edit the PR body).
+
+## Running to completion
+
+After the stop points (or straight through when there is none):
+
+- **A small decision**: take the most reasonable option that stays inside the issue's stated fix, and list it in the PR under "Assumptions".
+- **The fix fails twice, or the root cause turns out different**: update the issue with what you found, stop, and tell the user. Do not open a PR for a fix that does not pass its regression test.
+- **The change grows past fix-flow size**: stop, comment on the issue with what you found, and recommend `/spec-flow`.
+- **A usage limit is close, or a handoff hook asks for one**: finish the current step, comment the state and next step on the issue, run the `handoff` skill, and end.
+- **Anything needing approval the skill does not have** (merge, force-push, a destructive command, a change outside the issue): do not do it; list it as left for the user.

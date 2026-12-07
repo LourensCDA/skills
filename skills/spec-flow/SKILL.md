@@ -1,0 +1,285 @@
+---
+name: spec-flow
+description: Run a feature end to end without Spec Kit - spec and outcomes, clarifying questions, plan, Codex plan review, tasks with method/model/effort each, HTML plan summary with UI designs, implement, test each task, Codex code review, vibe-security check, fix, summary. Use for /spec-flow or 'spec flow this'.
+argument-hint: "<feature idea> | --resume <slug> | --from <step> | --only T003,T004"
+---
+
+# Spec flow
+
+Takes one feature from idea to reviewed, tested code. It needs no `.specify/` folder, scripts or templates: everything it writes is plain Markdown in one folder per feature, plus one HTML summary.
+
+You are the lead. You stay in the main conversation, keep it small, and hand each step to a subagent on the model and effort in the table. Only steps 1 and 2 run in the main conversation, because subagents cannot ask the user questions.
+
+## Stop points
+
+There are exactly two, and no others:
+
+1. **After step 2**: show the finalised spec and wait for approval. (The clarifying questions in step 2 are a dialogue, not a stop point: each one waits for its answer.)
+2. **After step 4b**: show the HTML plan summary (plan, plan-review outcome, task list, diagrams and UI designs) and wait for approval.
+   With it, give the user the ready-to-paste `/goal` line from "Keep it running with /goal". Pasting that line counts as the approval.
+
+After the second approval, run steps 5 to 9 through to the summary without stopping or asking. Anything that would have been a question becomes a recorded assumption or a blocked item in the summary (see "Running to completion").
+
+## Where files go
+
+Use `<root>/<slug>/` where `<root>` is the first that applies: a folder the repo's CLAUDE.md or AGENTS.md names for specs, else `.ai/flow/` if `.ai/` exists, else `docs/flow/`. Files: `spec.md`, `plan.md`, `plan-review.md`, `tasks.md`, `plan-summary.html`, `review.md`, `summary.md`, `state.md`.
+
+`state.md` holds the current step, the branch, the resolved model table, whether Context7 and Codex are available, and the next action. Update it after every step so `--resume <slug>` can continue in a fresh session.
+
+## Models and effort per step
+
+Defaults. Override order, highest first: command arguments (`--model plan=opus`, `--model codex=<id>`, `--effort implement=high`), the `model=` / `effort=` on a task line, `flow.yml` in the feature folder, `~/.claude/spec-flow.yml`, this table. `opus` means Opus 5.5.
+
+| # | Step | Runs as | Model | Effort |
+|---|------|---------|-------|--------|
+| 1 | Spec and outcomes (draft) | lead | fable | high |
+| 2 | Clarifying questions, one at a time, then finalise the spec | lead | opus | medium |
+| | **Stop 1: approve the spec** | | | |
+| 3 | Plan | Plan subagent | fable | high |
+| 3b | Codex plan review | `codex` CLI, read-only | gpt-6-sol | high |
+| 3c | Adjust plan for findings | Plan subagent | fable | medium |
+| 4 | Tasks, each with method, model and effort | subagent | sonnet | medium |
+| 4b | HTML plan summary with diagrams and UI designs | subagent | opus | medium |
+| | **Stop 2: approve the plan and tasks** | | | |
+| 5 | Implement (per task) | subagent, or lead for small tasks | the task's own model (sonnet or opus) | the task's own effort |
+| 6 | Test (per task) | same subagent as the task | same as the task | low |
+| 6b | Check in the running app (`/verify`), UI and flow tasks only | same subagent as the task | same as the task | low |
+| 7 | Codex code review | `codex` CLI, read-only | gpt-6-sol | high |
+| 7b | Security check (vibe-security) | read-only subagent | opus, or fable for a complex feature | high |
+| 8 | Fix findings | subagent | sonnet (opus for blocker/high) | medium (high) |
+| 9 | Summary | lead | haiku | low |
+
+Pass `model` and `effort` on each Agent call. If the running version cannot set effort per subagent, note it once and carry on with the model only. If the lead is not on the step 1 model, tell the user at the start which model and effort to switch to (`/model`, `/effort`). If a model in the table is not available on this account, note it and use the next strongest one.
+
+Both Codex steps always pass the model explicitly (`-m` on `codex exec`, `-c model=` on `codex review`, which has no `-m`), so they do not depend on the repo's or the machine's Codex default. If Codex rejects the model name, retry once without the model override and record in the review file which model actually ran.
+
+**Complex feature** (decides the reviewer model when Codex is unavailable, and the step 7b model): any `risk` task, more than 15 tasks, a schema migration, or changes across more than one service, app or repo. Complex uses `fable`; anything else uses `opus`. Record the classification in `state.md` at stop 2.
+
+## Advisor
+
+If the user has an advisor model set (`/advisor`, or `advisorModel` in settings), the running model can consult it at key moments, and subagents inherit it. The advisor reads the whole conversation on every call, so use it at the points below and not on routine work.
+
+- **Check once at the start.** Record in `state.md` whether an advisor is on and which model (`/advisor` with no argument prints it). If none is set, carry on without one; do not set it yourself. The setup to recommend, once, if the user asks: `fable` (needs Fable access and, on some plans, consent to bill Fable to usage credits), else `opus`.
+- **Pairing.** An advisor must rank at or above the model it advises. A Fable advisor covers every step; an Opus advisor covers the Sonnet and Opus steps, and the Fable steps run without it. That is expected; do not change a step's model to get an advisor.
+- **When to consult.** Put "consult the advisor" in these briefs:
+  - step 5, a `risk` task: before choosing the approach, and before reporting PASS;
+  - step 5, any task whose test fails: before the second attempt (a second failure blocks the task);
+  - step 8, a blocker or high finding whose root cause is not obvious: before changing code.
+- **Not a review.** The advisor has seen the conversation, so it is not independent. It never replaces the step 3b plan review, the step 7 code review, their degraded fallback reviewer, or the step 7b security check, and its advice is not recorded as a review finding.
+
+## Before you start
+
+- Read the repo's CLAUDE.md / AGENTS.md and follow them; where they conflict with this skill, they win, except that invoking this skill is the user's explicit request for the step 3b plan review, the step 7 code review and the step 7b security check, and for running steps 5 to 9 without pausing.
+- If the repo has a handoff file or a decision log, read the parts that touch this feature. If the `knowledge-graph` skill is available, query the knowledge graph for the repo, the modules, schemas and services the feature touches, and the decisions linked to them. Cite relevant hits in the spec.
+- **Context7.** Check once whether Context7 tools are available (tool names containing `context7`, normally `resolve-library-id` and `query-docs`). Record the answer in `state.md`. Steps 3, 4b and 5 use it when it is there; when it is not, they fall back to the versions' own docs in the repo (`node_modules/<pkg>/` docs, type definitions, changelogs) and say so.
+- Work on a feature branch cut from the repo's integration branch. Never commit, push or open a PR unless the user asks.
+
+## Step 1. Spec and outcomes (draft)
+
+Write a draft `spec.md`: the problem and who has it; **outcomes** (3 to 7 results a user or the business can observe, each measurable or checkable); in scope and out of scope; acceptance criteria per outcome as yes/no checks; constraints (access control, data, compatibility). Say what and why, not how.
+
+Where something is unknown, make an informed guess if a reasonable default exists and it would not change scope, security or the user experience. Otherwise mark it `[NEEDS CLARIFICATION: the specific question]`. Do not show the draft for review yet; go straight to step 2.
+
+## Step 2. Clarifying questions, one at a time
+
+**Build the queue.** Scan the draft for gaps and ambiguities across: scope and behaviour, users and roles, data and entities, user flows, non-functional needs (performance, security, audit), integrations, edge cases and failure handling, constraints and trade-offs, terminology, and how done is measured. Include every `[NEEDS CLARIFICATION]` marker. Keep only questions whose answer would change the spec, the plan or the tests. Rank by impact times uncertainty and keep at most five. Do not show the queue.
+
+**Ask one question per message, never a batch.** For each question:
+
+1. State the question in one sentence, with the part of the spec it affects.
+2. Give your recommended answer first, with a one or two sentence reason.
+3. Offer the choices: for a multiple-choice question, a table of 2 to 5 mutually exclusive options (A, B, C...) plus a short free-text answer; for an open question, a suggested answer and ask for a reply of five words or fewer.
+4. Tell the user they can reply with the option letter, "yes" or "recommended" to accept your recommendation, or their own short answer.
+5. Wait for the answer. If it is ambiguous, ask for a quick disambiguation; that does not count as a new question.
+
+**Write each answer in immediately**, before asking the next question:
+
+- Add `- Q: <question> -> A: <answer>` under `## Clarifications` / `### Session <date>` in `spec.md` (create the heading on the first answer).
+- Update the section the answer affects (outcome, acceptance criterion, scope, data, constraint) and remove the matching `[NEEDS CLARIFICATION]` marker. Replace any statement the answer contradicts; do not leave both.
+- Save the file. Later questions may change because of this answer, so re-check the queue before asking the next one.
+
+**Stop asking when** the queue is empty, five questions have been asked, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
+
+**Finalise the spec.** Resolve every remaining marker with a stated assumption under `## Assumptions`, check the spec for contradictions and leftover placeholders, and confirm each outcome has acceptance criteria.
+
+**Stop 1.** Show the finalised spec with a short list of what the answers changed and any assumptions made. Continue when the user approves it.
+
+## Step 3. Plan
+
+`plan.md`: approach and the alternatives rejected with the reason; files and modules to touch; data model and migrations; contracts (routes, payloads, error codes); access control; every screen, page or component that is added or changed and what it shows; test strategy; rollout and rollback; risks. Reuse what the repo already has before adding anything new.
+
+**Library and framework docs.** For every library, framework or external API the plan relies on in a way that matters (new APIs, version-sensitive behaviour, config, migrations between versions):
+
+- Read the installed version from the lockfile or manifest.
+- With Context7: `resolve-library-id` for the library, then `query-docs` for the specific API or pattern, at that version where Context7 offers it. Prefer what the docs say over what you remember; where they disagree with the existing code, follow the code's version and note it.
+- Add a `## Library references` section to `plan.md`: library, installed version, Context7 library ID (or the local doc used), and the one-line fact the plan depends on. Step 5 briefs reuse these IDs.
+
+## Step 3b. Codex plan review
+
+Before any tasks are written, have Codex review the plan read-only. From the repo root:
+
+```bash
+codex exec -m gpt-6-sol -s read-only -c model_reasoning_effort='"high"' "Review <root>/<slug>/plan.md against <root>/<slug>/spec.md and the code it touches. Check scope against the outcomes, wrong assumptions about the existing code and library versions, architecture, access control and security, migrations and compatibility, test strategy, rollback, and anything simpler that would meet the same outcomes. Report findings as blocker, high, medium or low, each with the plan section, evidence from the repo, and a recommendation. Do not edit files."
+```
+
+Save the output to `plan-review.md` with the model, date and the plan's hash.
+
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the same review as a read-only subagent in a fresh context that has not seen the planning conversation, on `fable` at high effort for a complex feature, otherwise `opus` (Opus 5.5) at high effort (see "Complex feature"). Give it the same instructions as the Codex prompt. Mark `plan-review.md` as `mode: degraded (not independent)` with the model used.
+
+## Step 3c. Adjust the plan
+
+Do not stop here. Go through every finding and decide:
+
+- **Accept** when the evidence checks out against the repo or the spec and the change serves an outcome. Verify the evidence yourself first; do not accept a finding because it sounds right.
+- **Reject** when it does not check out, widens scope beyond the outcomes, adds flexibility nobody asked for, or contradicts a clarification the user gave. Write the reason.
+- **Hold for stop 2** when a finding would change an outcome, the scope or a clarification answer. Plan for the option you recommend, and list the finding under `## Decisions for you` at the top of `plan.md` with the alternative and what it would change.
+
+Update `plan.md` for the accepted findings, and `spec.md` if an acceptance criterion changes. Record each finding in `plan-review.md` as accepted, rejected (why) or held for stop 2. One more review pass only if a blocker or high finding led to a material redesign; otherwise move on.
+
+## Step 4. Tasks
+
+`tasks.md`: one line per task, ordered by dependency, each small enough to implement and test in one sitting. **Every task line states its method, its model (`sonnet` or `opus`) and its effort. None is left to a default.**
+
+```text
+- [ ] T003 [P] [O2] [method:direct] [model=sonnet effort=medium] Add the queue-health route in src/app/api/queues/health/route.ts
+      Test: npm test -- src/__tests__/queue-health.test.ts
+      Done: 403 for a team leader on another team's queue? Count matches the fixture? Error body has `code`?
+      Docs: /vercel/next.js (route handlers)
+- [ ] T004 [O2] [risk] [method:direct] [model=opus effort=high] Add the team-scoping guard in src/lib/queue-health-server.ts
+      Test: npm test -- src/__tests__/queue-health-scope.test.ts
+      Done: Unassigned queue hidden from team leaders? Manager sees all? Guard runs server side?
+```
+
+- `[P]` can run in parallel (touches no file another open task touches). `[O2]` is the outcome it serves.
+- **Method**: `direct` (do it once; the usual choice), `bestof:N` (N independent attempts in separate worktrees, a separate judge on opus/high picks one blind), `gauntlet` (builder against a critic comparing with a named reference, capped at 2 rounds unless told otherwise). Use the last two only where several designs are plausible or there is a real reference to beat. For these, the task's model and effort apply to the builders; the judge or critic is opus/high.
+- **Model and effort**, chosen per task:
+
+| Kind of task | Model | Effort |
+|---|---|---|
+| Setup, config, wiring, renames, copy changes | sonnet | low |
+| Ordinary feature code, tests from a clear contract, UI from an approved design | sonnet | medium |
+| Several files with tricky interplay, a non-obvious algorithm, a difficult refactor | opus | medium |
+| `risk` tasks: auth, access control, migrations, money, personal data, infrastructure | opus | high |
+
+- Tag `risk` on anything in the last row.
+- Every task has a test command and 3 to 6 done checks, each checkable in about ten seconds.
+- `Docs:` lists the Context7 library IDs (from `## Library references`) the task depends on; omit it when none apply.
+
+## Step 4b. HTML plan summary
+
+Write `plan-summary.html`: one self-contained file (inline CSS and JavaScript, inline SVG, no external requests) that the user can open in a browser and read without the Markdown files. Use the repo's own theme and component look for anything that represents the UI.
+
+**Design against real components.** Before drawing mockups, identify the UI library and version the repo uses (for example MUI, a data grid, a date picker, a chart library). With Context7, query the docs for each component the mockups depend on (props, variants, built-in toolbars, density, empty and loading states) so every design is something the library can actually render at that version, and note the component name under each mockup. Without Context7, use the repo's existing screens and the library's type definitions as the reference.
+
+Sections, in this order:
+
+1. **Header**: feature name, branch, date, and a one-paragraph summary of what will be built.
+2. **Decisions for you**: anything held from step 3c, each with the recommended option and the alternative. Omit the section if there are none.
+3. **Outcomes**: each outcome with its acceptance criteria.
+4. **Plan**: the approach, the alternatives rejected and why, files and modules touched, data model and migrations, contracts, access control, rollout and rollback, risks, and the library references.
+5. **Diagrams**: draw the ones the plan actually needs, as inline SVG: a flow or sequence diagram of the main path, the data model (tables and relations) when it changes, and the component or service layout when more than one part is involved. Leave out a diagram that would only restate a list.
+6. **UI designs**: for every screen, page, dialog or component that is added or changed, a rendered HTML/CSS mockup at realistic size with realistic sample data, showing the main state plus empty, loading and error states where they differ. Label each with the task IDs that build it, the library components it uses, and which roles can see it. Keep it free of the usual signs of an AI-made page (see "No AI look" below). If the feature has no UI, say so in one line.
+7. **Tasks**: a table with ID, task, outcome, method, model, effort, test command and done checks, with `risk` tasks marked; then a dependency view showing the order and what can run in parallel.
+8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (code review on gpt-6-sol/high, security check, fixes, summary), and whether the feature is classed as complex.
+9. **Plan review**: findings accepted, rejected (with the reason) and held, and whether the review was independent.
+
+**No AI look.** Mockups, and the screens built from them, follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
+
+- a small label above every heading, or tracked-capital labels everywhere;
+- one word of a heading in a different colour;
+- a sign-up, newsletter or call-to-action block the screen does not need;
+- empty placeholder frames, stock-photo filler, or invented numbers and testimonials where real or sample data belongs;
+- a form that shows a success message without sending anything;
+- a top section that does not fit the screen, or a layout that breaks at phone width when the screen is meant for phones.
+
+A rule from the repo's design system wins over this list. Note any item kept on purpose, and why, under the mockup.
+
+Open the file in a browser or render it once to check that it displays correctly and that every task in `tasks.md` appears in it. The Markdown files stay the source of truth: if the user asks for changes, update `plan.md` / `tasks.md` first and regenerate the HTML.
+
+**Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them. This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
+
+## Step 5 and 6. Implement and test, task by task
+
+Run each task on the model and effort written on its line. For each task, give the subagent a short brief: the task line, the spec outcome and acceptance criteria it serves, the relevant part of the plan, the approved UI design for that screen if it has one, an existing file that already does this well, the done checks, the test command, the lessons so far, and the Context7 library IDs from the task's `Docs:` line. Not your conversation.
+
+**Parallel tasks.** Tasks tagged `[P]` whose dependencies are all ticked can run at the same time: start one subagent per task in the same turn, each with `isolation: worktree` so no two edit the same checkout. Run at most 4 at once. Check each result as it comes back (test PASS, every done check PASS, diff touches only the files the task names) before you tick it and merge its worktree branch into the feature branch, one at a time. If two diffs touch the same file after all, merge the first, then re-run the second task on the updated branch instead of hand-merging. Untagged tasks and every `risk` task run one at a time.
+
+**Docs while implementing.** Tell the subagent: before using an API it has not already seen used in this repo, or one whose behaviour changed between versions, query Context7 (`query-docs` with the given library ID, or `resolve-library-id` first for a library not listed) and follow the installed version. Do not guess signatures or options. Without Context7, read the type definitions or docs in the installed package instead.
+
+The subagent implements, then writes or extends the focused test, runs it, and reports PASS or FAIL on every done check with evidence (command output, a number, a quoted line). A task is ticked only when its test passes and every check is PASS. Run focused tests only; the full suite runs once, before step 7.
+
+**Use it like a user (step 6b).** For a task that changes something a user sees or does (a screen, a flow, an API response a client renders), after the focused test passes, run `/verify` with the task's done checks as its focus. Attach the evidence it produces (screenshots, the response body, the steps it took) to the task's PASS report. For a screen, also check the screenshots against the "No AI look" list in step 4b and report any item found as a FAIL unless the approved design kept it on purpose. If `/verify` cannot launch the app, say so on the task and mark that check "not verified in the app", not PASS. Skip this for back-end-only, config or docs tasks. The first successful run records how to launch the app in `.claude/skills/verify/SKILL.md`; commit that file with the task.
+
+If a reviewer or test exposes a mistake likely to recur, first try to make it a check that fails on its own: a test, a lint rule, a type, or a hook. Add that check in the same task, run it once against the mistake to see it fail, then against the fix to see it pass. Only when no check is possible, add one line to `## Lessons` in `tasks.md` and include it in later briefs. Either way, list it in the summary under "New checks".
+
+## Step 7. Codex code review
+
+Before the code review, run `/verify` once on the whole feature, walking each spec outcome end to end as a user would, and record the result per outcome for `summary.md`. Skip this when the feature has nothing a user sees or does.
+
+Run the full suite (or the repo's pre-PR test command) first. Then, from the repo root:
+
+```bash
+codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"high"'
+```
+
+Use `--uncommitted` if nothing is committed. Save the output to `review.md` under `## Code review` with the diff hash, model, date and findings as blocker / high / medium / low, each with file, line, evidence and recommendation.
+
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context, on `fable` at high effort for a complex feature, otherwise `opus` (Opus 5.5) at high effort. Brief it with the diff against the integration branch, the spec, the plan and the repo's rules, and ask for correctness, security and authorization, data integrity, compatibility and test gaps, using the same severity format. Mark the section `mode: degraded (not independent)` with the model used. For `risk` work, say in the summary that the review was not independent.
+
+## Step 7b. Security check (vibe-security)
+
+Run straight after the code review, before any fixes, on the same diff. It runs whether or not Codex was available.
+
+- Use a read-only subagent in a fresh context, on `fable` at high effort for a complex feature, otherwise `opus` at high effort.
+- If the `vibe-security` skill is available, preload it (or tell the subagent to read it and its reference files) and run its diff-scoped mode on the changed files and the code paths they call, including its disprove pass for Critical and High findings. Without the skill, audit the same scope for: hardcoded or client-exposed secrets (including `NEXT_PUBLIC_`/`VITE_` variables and committed `.env` files); access control enforced server side, including object-level (IDOR) and role checks; authentication and session or token handling; injection (SQL, command, path traversal) and input validation; XSS, CSRF and open redirects; SSRF and unsafe outbound requests; file upload handling; rate limiting on auth and expensive endpoints; webhook signature checks; sensitive data in logs, errors and responses; security headers and production config.
+- Tell it not to repeat findings already in `## Code review` unless it has new evidence, and to report only real security issues, not style.
+- Append the results to the same `review.md` under `## Security check (vibe-security)`, with the model used. Map severities: Critical to `blocker`, High to `high`, Medium to `medium`, Low to `low`. Each finding has file, line, the vulnerability, what an attacker could do, and the fix.
+
+## Step 8. Fix findings
+
+Work through both sections of `review.md` together. Reproduce each finding before changing code; reject the ones that do not reproduce and write the reason in `review.md`. Fix blocker and high always, medium when cheap, low only if asked. Security findings that do not reproduce still need a one-line reason for rejection. Re-run the affected tests. One re-review, for blocker/high fixes only, by the same reviewer that raised them. Never drop an unresolved blocker or high finding silently: list it in the summary.
+
+## Step 9. Summary
+
+Write `summary.md` and show it:
+
+- outcomes: met / partly / not met, with the evidence for each;
+- tasks done, skipped or blocked, with the reason for each blocked one;
+- tests run and their results;
+- app checks (`/verify`): which outcomes were checked in the running app, the evidence, and which were not and why;
+- new checks: tests, lint rules, types or hooks added to stop a mistake recurring, and any lessons that could not become a check;
+- plan review: findings accepted, rejected (why), and what changed in the plan;
+- code review and security check: findings by severity, fixed, rejected (why), still open, and whether each review was independent;
+- where the built UI differs from the approved designs, and why;
+- library docs used (Context7 IDs), or that Context7 was unavailable;
+- assumptions made on the user's behalf after stop 2;
+- what is left, and the exact next step;
+- models and effort actually used per step and per task, and the advisor model if one was on.
+
+Then run the `handoff` skill to update `.ai/HANDOFF.md` (point to `summary.md` and `state.md`; do not copy them), and update the decision log if the repo has one. If the `knowledge-graph` skill is available, list the feature's architectural decisions in the summary as proposed global knowledge-graph nodes (id, title, why, what they affect), to be recorded when the user confirms them. Update `docs/feature-map.md` if the feature adds, renames or removes something a user sees. Report the `/verify` results per outcome with the evidence; where an outcome was not checked in the running app, say so. Do not claim a person tested it.
+
+## Keep it running with /goal
+
+`/goal` makes Claude Code start another turn until a separate small model judges a condition met, so the run does not stop halfway through the tasks. Only the user can set a goal, so at stop 2 give them this line to paste, with the paths and numbers filled in:
+
+```text
+/goal every task in <root>/<slug>/tasks.md is ticked [x] or marked [!] blocked with a reason, the full test suite exits 0 (or every failure is listed against a blocked task), <root>/<slug>/summary.md exists, and no existing test was deleted, skipped or weakened; or stop after <tasks x 3> turns
+```
+
+Rules while a goal is active:
+
+- **Show the evidence in the conversation.** The evaluator reads only the transcript; it does not run commands or open files. End each turn with one line: tasks done/blocked/left, and the last test command with its exit code.
+- **Blocked counts as finished.** Never retry a task a third time to satisfy the goal: the failure rule in "Running to completion" still wins.
+- **The goal grants nothing.** Steps that need approval the skill does not have stay listed under "what is left".
+- **Headless or resumed runs**: `claude -p "/goal ..." --output-format stream-json --verbose`. A goal comes back with `--resume`; `/goal clear` stops it.
+
+Without a goal, run to completion as below. Doc: https://code.claude.com/docs/en/goal
+
+## Running to completion
+
+Between stop 2 and the summary, do not pause or ask. Instead:
+
+- **Ambiguity or a small decision**: take the most reasonable option that stays inside the approved spec and plan, and record it under `## Assumptions` in `state.md`.
+- **A task fails twice**: mark it `[!] blocked` in `tasks.md` with the reason and what was tried, skip every task that depends on it, and carry on with the rest. Still run steps 7 to 9 on what was built.
+- **Something that needs approval the skill does not have** (commit, push, PR, a destructive command, a change outside the approved scope): do not do it; list it under "what is left".
+- **A usage limit is close, or a handoff hook asks for one**: finish the current task and its test, write the exact next step to `state.md`, write a partial summary, run the `handoff` skill, and end. `--resume <slug>` continues from there without repeating the stop points.
