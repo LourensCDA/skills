@@ -1,6 +1,6 @@
 ---
 name: setup-audit
-description: "Read-only audit of the Claude Code setup: claude doctor, plaintext secrets, duplicate or failing MCP servers, skills that don't load, rule links, skill copy drift, stale or conflicting instructions. Use for /setup-audit."
+description: "Read-only audit of the Claude Code setup: claude doctor, plaintext secrets, duplicate or failing MCP servers, skills that don't load, rule links, skill copy drift, stale or conflicting instructions, skills with no baseline test. Use for /setup-audit."
 argument-hint: "(empty: all checks) | <check names, e.g. secrets mcp>"
 ---
 
@@ -145,6 +145,21 @@ Severity, for both sources:
 - **Low**: wording for an older model, duplicated instructions, and other clean-ups.
 
 Fix the source, not the installed copy: with a source folder, edit the file there (linked skills and rules follow; copy `CLAUDE.md` again after the edit). Do not apply the edits the audit proposes until the user picks them in step 7.
+
+## Step 6c. Skills with no baseline test
+
+A skill earns its place only when Claude does the task better with it than without it. This step finds the skills nobody has tested. It reads files only. Do not run a benchmark in this audit: each one costs tokens.
+
+For each skill in the source folder's `skills\` (or `~\.claude\skills` without one), look for test cases (`<skill>\evals\`) and results (`<skill>-workspace\iteration-*\benchmark.md`, beside the skill folder, as the `skill-creator` skill writes them):
+
+- Test cases and a benchmark with a with-skill and a without-skill (or old-skill) result: pass. Record the benchmark's date and the pass-rate difference.
+- A benchmark where the skill does no better than the baseline: Medium. Fix: shorten the skill to the parts that changed the result, or retire it.
+- A benchmark older than the skill's last edit: Low. Fix: run it again.
+- No test cases or no benchmark: Low, as one row that lists all such skills.
+
+In the report, offer a `skill-creator` benchmark (the same tasks with and without the skill) for the skills the user names. Suggest the short, single-step skills first, for example `commit-message`, `pr` and `readme`, because one run is cheap. A flow skill (`spec-flow`, `fix-flow`, `work-todos`) costs a full run per test case: benchmark it only when the user asks, and on one small task.
+
+Skills that only wrap a tool or a fixed procedure (for example `knowledge-graph`, `handoff`) have no useful without-skill baseline. Record them as Info, not as findings.
 
 ## Step 7. Report
 

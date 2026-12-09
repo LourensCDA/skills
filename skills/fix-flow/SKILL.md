@@ -183,9 +183,10 @@ Reproduce each finding before changing code; reject the ones that do not reprodu
 - The PR body starts with `Fixes #<n>` so GitHub closes the issue when it merges. Then: root cause, the change, tests run and their results, "Checked in the app" when `/verify` ran, review and security-check findings (fixed, rejected with reason, still open), and anything not done.
 - Use the repo's PR template if it has one. Request the user's review where the repo allows it.
 - Comment on the issue with the PR link.
+- **Incident record.** If the `knowledge-graph` skill is available and this was a bug with a known root cause, propose one incident node in the closing message: id `incident:<issue-number>-<short-slug>`, the failure, the root cause, the change and the result, and the repo, services, schemas and decisions it links to. Record it only when the user confirms. Skip it for small changes, typos, copy and config-only fixes.
 - **Closing.** The issue closes when the PR merges. Do not merge unless the user asked for it (`--merge`) and the checks pass and no blocker or high is open. If the repo does not use PRs (the user says to commit straight to a branch), close the issue yourself with `gh issue close <n> --reason completed --comment "<commit link and summary>"`.
 
-Finish with a short message: issue link, PR link, root cause in one line, tests and review results, and anything left for the user (usually: review and merge).
+Finish with a short message: issue link, PR link, root cause in one line, tests and review results, the proposed incident node if there is one, and anything left for the user (usually: review and merge).
 
 ## No AI attribution
 
