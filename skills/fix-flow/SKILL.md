@@ -7,7 +7,7 @@ description: Fix a bug or make a small change end to end - clarifying questions,
 
 Takes one bug or small change from report to a reviewed PR that closes its GitHub issue. It is the light version of `spec-flow`: no spec folder, no plan document, no HTML summary. The GitHub issue is the record, and the PR is the deliverable.
 
-You are the lead. Steps 1, 1b and 2 run in the main conversation; implementation can stay with you for a small fix, and both reviews run as read-only subagents in a fresh context.
+You are the lead. Steps 1, 1b and 2 run in the main conversation; the regression test goes to a subagent on the simplest model, implementation can stay with you for a small fix, and both reviews run as read-only subagents in a fresh context.
 
 ## Is this the right flow?
 
@@ -36,33 +36,38 @@ While it is active, end each turn with one line of evidence (the last test comma
 
 ## Models and effort per step
 
-Defaults. Command arguments override them (`--model fix=opus`, `--effort review=high`). `opus` means Opus 5.5 (`claude-opus-5-5`), `sonnet` means Sonnet 5.5 (`claude-sonnet-5-5`).
+Defaults. Command arguments override them (`--model fix=opus`, `--effort review=high`). `opus` means Opus 5.5 (`claude-opus-5-5`), `sonnet` means Sonnet 5.5 (`claude-sonnet-5-5`), `haiku` means Haiku 5.5 (`claude-haiku-5-5`), `fable` means Fable 5.2 (`claude-fable-5-2`).
 
 | # | Step | Runs as | Model | Effort |
 |---|------|---------|-------|--------|
 | 1 | Reproduce and find the root cause | lead | opus | medium |
 | 1b | Clarifying questions | lead | opus | medium |
 | 2 | Create the GitHub issue | lead | opus | low |
-| 3 | Branch and regression test | lead, or subagent | sonnet | medium |
+| 3 | Branch and regression test | lead cuts the branch; subagent writes the test | haiku | low |
 | 4 | Fix | lead for a small fix, else subagent | sonnet (opus for `risk` or tricky interplay) | medium (high for `risk`) |
 | 5 | Codex code review | `codex` CLI, read-only | gpt-6-sol (GPT-6 Sol) | high |
 | 5b | Security check (vibe-security), only when relevant | read-only subagent | opus | high |
 | 6 | Fix findings | lead or subagent | sonnet (opus for blocker/high) | medium |
 | 7 | PR that closes the issue | lead | sonnet | low |
+| any | Fable consult, only at the points under "Advisor" | advisor, else read-only subagent | fable | high |
 
 Steps 5 and 5b run in parallel. If the running version cannot set effort per subagent, note it once and carry on with the model only. If a model is not available on this account, use the next strongest one and say so.
 
 ## Advisor
 
-If the user has an advisor model set (`/advisor`, or `advisorModel` in settings), the running model can consult it at key moments, and subagents inherit it. The advisor reads the whole conversation on every call, so use it at the points below and not on routine work. If none is set, carry on without one; do not set it yourself. An Opus or Fable advisor fits every step in the table above.
+If the user has an advisor model set (`/advisor`, or `advisorModel` in settings), the running model can consult it at key moments, and subagents inherit it. The advisor reads the whole conversation on every call, so use it at the points below and not on routine work. An Opus or Fable advisor fits every step in the table above.
 
-- **When to consult.** Ask the advisor:
+No numbered step runs on Fable, so the advisor is how this flow refers the hard calls to Fable. **Check once at the start** which advisor is on (`/advisor` with no argument prints it). If it is not `fable`, tell the user once, in one line, that `/advisor fable` turns it on (it needs Fable access and, on some plans, consent to bill Fable to usage credits), then carry on. Do not set it yourself and do not wait for them.
+
+**Fable consult without an advisor.** When no Fable advisor is on, send the same questions to a read-only subagent on `fable` at high effort instead. Brief it with the problem statement or issue text, the root cause with file and line, the options you are weighing, and the diff if there is one. Ask for a recommendation and its reason in ten lines or fewer. Use it only at the points below, at most once per point. If Fable is not available on this account, use the Opus advisor or carry on without one, and say so in the final message.
+
+- **When to consult.** Ask the advisor (or the Fable consult):
   - step 1, when the root cause is uncertain or there is more than one reasonable fix: before the step 2 stop point;
   - step 4, a `risk` fix: before choosing the approach, and before reporting PASS on the done checks;
   - step 4, when the regression test still fails after the fix: before the second attempt (a second failure stops the flow);
   - step 6, a blocker or high finding whose root cause is not obvious: before changing code.
-- **Not a review.** The advisor has seen the conversation, so it is not independent. It never replaces the step 5 code review, its fallback reviewer, or the step 5b security check.
-- Mention in the final message which advisor ran, if any. Never mention it in the issue, commits or PR (see "No AI attribution").
+- **Not a review.** The advisor has seen the conversation, so it is not independent. It never replaces the step 5 code review, its fallback reviewer, or the step 5b security check. The Fable consult subagent works from your framing of the problem, so the same applies to it.
+- Mention in the final message which advisor or Fable consult ran, if any. Never mention it in the issue, commits or PR (see "No AI attribution").
 
 ## Before you start
 
@@ -139,6 +144,7 @@ Leave out `## Clarifications` when nothing was asked. Then apply the conditional
 
 - Branch from the integration branch as `bugfix/<issue-number>-<short-slug>`, or `hotfix/<issue-number>-<short-slug>` for an urgent production fix (or the repo's naming convention).
 - For a bug, write the regression test first and run it to confirm it fails for the reason in the root cause. For a small change, write or extend the test that covers the new behaviour.
+- **The test runs on the simplest model.** Hand it to a subagent on `haiku` at low effort. Brief it with the problem statement, the root cause with file and line, the done checks, the test command and an existing test file to copy the style from. It changes test files only. If its test does not run, or does not fail for the root-cause reason, after one try, write it on `sonnet` instead and say so in the final message.
 - If the repo has no test setup for this area, say so in the PR and give a manual check instead. Do not add a test framework as part of a fix.
 - If this bug is a kind of mistake that could happen elsewhere (not just this line), propose one extra check that would catch the whole kind, such as a lint rule or a shared test helper. Add it if it fits inside the fix; otherwise list it in the PR under "Follow-up".
 

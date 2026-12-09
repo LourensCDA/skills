@@ -42,8 +42,8 @@ Defaults. Override order, highest first: command arguments (`--model plan=opus`,
 | 4b | HTML plan summary with diagrams and UI designs | subagent | opus | medium |
 | | **Stop 2: approve the plan and tasks** | | | |
 | 5 | Implement (per task) | subagent, or lead for small tasks | the task's own model (sonnet or opus) | the task's own effort |
-| 6 | Test (per task) | same subagent as the task | same as the task | low |
-| 6b | Check in the running app (`/verify`), UI and flow tasks only | same subagent as the task | same as the task | low |
+| 6 | Test (per task): write or extend the focused test and run it | separate subagent | haiku | low |
+| 6b | Check in the running app (`/verify`), UI and flow tasks only | subagent | same as the task | low |
 | 7 | Codex code review | `codex` CLI, read-only | gpt-6-sol | high |
 | 7b | Security check (vibe-security) | read-only subagent | opus, or fable for a complex feature | high |
 | 8 | Fix findings | subagent | sonnet (opus for blocker/high) | medium (high) |
@@ -180,7 +180,7 @@ Sections, in this order:
 5. **Diagrams**: draw the ones the plan actually needs, as inline SVG: a flow or sequence diagram of the main path, the data model (tables and relations) when it changes, and the component or service layout when more than one part is involved. Leave out a diagram that would only restate a list.
 6. **UI designs**: for every screen, page, dialog or component that is added or changed, a rendered HTML/CSS mockup at realistic size with realistic sample data, showing the main state plus empty, loading and error states where they differ. Label each with the task IDs that build it, the library components it uses, and which roles can see it. Keep it free of the usual signs of an AI-made page (see "No AI look" below). If the feature has no UI, say so in one line.
 7. **Tasks**: a table with ID, task, outcome, method, model, effort, test command and done checks, with `risk` tasks marked; then a dependency view showing the order and what can run in parallel.
-8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (code review on gpt-6-sol/high, security check, fixes, summary), and whether the feature is classed as complex.
+8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (per-task tests on haiku/low, code review on gpt-6-sol/high, security check, fixes, summary), and whether the feature is classed as complex.
 9. **Plan review**: findings accepted, rejected (with the reason) and held, and whether the review was independent.
 
 **No AI look.** Mockups, and the screens built from them, follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
@@ -206,7 +206,9 @@ Run each task on the model and effort written on its line. For each task, give t
 
 **Docs while implementing.** Tell the subagent: before using an API it has not already seen used in this repo, or one whose behaviour changed between versions, query Context7 (`query-docs` with the given library ID, or `resolve-library-id` first for a library not listed) and follow the installed version. Do not guess signatures or options. Without Context7, read the type definitions or docs in the installed package instead.
 
-The subagent implements, then writes or extends the focused test, runs it, and reports PASS or FAIL on every done check with evidence (command output, a number, a quoted line). A task is ticked only when its test passes and every check is PASS. Run focused tests only; the full suite runs once, before step 7.
+The task's subagent implements and stops there.
+
+**Tests run on the simplest model.** Hand the test to a separate subagent on `haiku` at low effort, working in the same branch or worktree as the task. Brief it with the task line, the done checks, the test command, the files the task changed and an existing test file to copy the style from. It writes or extends the focused test, runs it, and reports PASS or FAIL on every done check with evidence (command output, a number, a quoted line). It does not change code outside the test files. If the test fails because of the implementation, the failure goes back to a subagent on the task's own model for the second attempt. If `haiku` cannot produce a test that runs after one try, the task's own model writes it, and the summary says so. A task is ticked only when its test passes and every check is PASS. Run focused tests only; the full suite runs once, before step 7.
 
 **Use it like a user (step 6b).** For a task that changes something a user sees or does (a screen, a flow, an API response a client renders), after the focused test passes, run `/verify` with the task's done checks as its focus. Attach the evidence it produces (screenshots, the response body, the steps it took) to the task's PASS report. For a screen, also check the screenshots against the "No AI look" list in step 4b and report any item found as a FAIL unless the approved design kept it on purpose. If `/verify` cannot launch the app, say so on the task and mark that check "not verified in the app", not PASS. Skip this for back-end-only, config or docs tasks. The first successful run records how to launch the app in `.claude/skills/verify/SKILL.md`; commit that file with the task.
 

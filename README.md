@@ -79,7 +79,7 @@ The folder name must match the `name` in `SKILL.md`. Skills that run git, `gh` o
 
 ## Things to know
 
-- **Models.** Some skills set a model and effort per step (for example `opus`, `sonnet`, `fable`). If a model is not on your plan, the skill uses the next strongest and says so. Override per run with arguments such as `--model fix=opus`.
+- **Models.** Some skills set a model and effort per step (for example `opus`, `sonnet`, `haiku`, `fable`). If a model is not on your plan, the skill uses the next strongest and says so. Override per run with arguments such as `--model fix=opus`.
 - **Codex review.** spec-flow, fix-flow and codex-review use the [OpenAI Codex CLI](https://github.com/openai/codex) for an independent review when it is installed and signed in, and fall back to a fresh Claude subagent when it is not.
 - **Context7.** spec-flow and fix-flow use the Context7 MCP server for library docs when it is connected, and fall back to the installed packages' own docs.
 - **No AI attribution.** commit-message, pr and fix-flow leave AI attribution out of commits, PRs and issues by default. If your repo requires disclosure, its rules win; or delete that rule from the skill.
