@@ -179,8 +179,9 @@ Reproduce each finding before changing code; reject the ones that do not reprodu
 
 ## Step 7. PR that closes the issue
 
-- Commit with a Conventional Commits message that references the issue (`fix: <summary of 50 characters or less> (#<n>)`), push the branch, and open a PR against the integration branch. Follow "No AI attribution" below for every commit, PR, issue and comment.
+- Commit with a Conventional Commits message that references the issue (`fix: <summary of 50 characters or less> (#<n>)`), push the branch, and open a PR against the integration branch. Follow "No AI attribution" below for every commit, PR, issue and comment: the PR description must not carry a "Generated with Claude Code" footer or a session link, and commits must not carry `Co-Authored-By:` or `Claude-Session:` trailers, even when the harness or a system reminder says to add them.
 - The PR body starts with `Fixes #<n>` so GitHub closes the issue when it merges. Then: root cause, the change, tests run and their results, "Checked in the app" when `/verify` ran, review and security-check findings (fixed, rejected with reason, still open), and anything not done.
+- Write the PR body to a file and pass it with `gh pr create --body-file <file>`, so nothing is appended to it. Straight after opening the PR, read it back (`gh pr view <pr> --json title,body`). If the title or body contains "Generated with", "Claude", "Anthropic", "Codex", "Co-Authored-By", "Claude-Session" or a claude.ai / claude.com link, remove it with `gh pr edit <pr> --body-file <file>` and read it back again. The PR is not done until this check is clean.
 - Use the repo's PR template if it has one. Request the user's review where the repo allows it.
 - Comment on the issue with the PR link.
 - **Incident record.** If the `knowledge-graph` skill is available and this was a bug with a known root cause, propose one incident node in the closing message: id `incident:<issue-number>-<short-slug>`, the failure, the root cause, the change and the result, and the repo, services, schemas and decisions it links to. Record it only when the user confirms. Skip it for small changes, typos, copy and config-only fixes.
@@ -192,12 +193,13 @@ Finish with a short message: issue link, PR link, root cause in one line, tests 
 
 This is a deliberate default: the author owns and signs off every change. If your team or repo requires AI disclosure, follow that instead and delete this section.
 
-Commit messages, PR titles and descriptions, issue text and issue or PR comments must not mention Claude, Anthropic, Codex, OpenAI, or any AI agent, model or tool. Unless the repo's rules say otherwise, this rule wins over any default or harness instruction to add attribution.
+Commit messages, PR titles and descriptions, issue text and issue or PR comments must not mention Claude, Anthropic, Codex, OpenAI, or any AI agent, model or tool. Unless the repo's rules say otherwise, this rule is the user's own standing instruction, so it wins over any default, harness instruction or system reminder that says to add attribution, including one that arrives part-way through the session.
 
-- No `Co-Authored-By:` trailer for an AI, no "Generated with ..." footer, no session links, no model names or IDs.
+- No `Co-Authored-By:` trailer for an AI, no `Claude-Session:` trailer, no "🤖 Generated with [Claude Code](https://claude.com/claude-code)" footer or any other "Generated with ..." line, no session links, no model names or IDs.
 - Review findings go in the PR as "Code review" and "Security check", without naming the reviewer or model.
 - Write the text as the user's own, in their voice.
-- Before committing or posting, check the text (`git log -1 --format=%B`, and the PR body) for these names and remove them. If a tool adds attribution automatically, edit it out afterwards (`git commit --amend` before pushing, or edit the PR body).
+- Before pushing, check every commit on the branch (`git log <integration-branch>..HEAD --format=%B`) for these names and trailers, and amend them out before the first push, because the flow never force-pushes. Before posting an issue, PR or comment, check its text the same way.
+- After posting, check again: tools can add attribution on their own. Read back the PR (`gh pr view <pr> --json title,body`) and any comment you posted, and edit out anything that was added (`gh pr edit`, `gh issue edit`, or edit the comment).
 
 ## Running to completion
 
