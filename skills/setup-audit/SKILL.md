@@ -136,7 +136,9 @@ If the user does not run it, do a lighter pass yourself in a read-only subagent,
 
 - references to a file, folder, command, skill, MCP server or setting that does not exist here;
 - two instructions that contradict each other, with both locations;
-- instructions written around an older model, version or tool that this setup no longer uses.
+- instructions written around an older model, version or tool that this setup no longer uses;
+- patterns current models no longer need, which add cost without adding accuracy: verification rituals ("double-check your work", "verify before you finish"), emphasis boosters (IMPORTANT, MUST, CRITICAL, "be extra careful"), a reviewer or test subagent on every step, instructions that force subagents, and numbered steps where the order does not matter. Keep one check of finished work against stated done-criteria, steps whose order matters, and hard limits such as the commit and PR rules;
+- rules that give no scope or reason. A rule should say when it applies and why, so Claude can apply it to cases the rule did not name.
 
 Severity, for both sources:
 
