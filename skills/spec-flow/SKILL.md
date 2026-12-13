@@ -28,44 +28,55 @@ Use `<root>/<slug>/` where `<root>` is the first that applies: a folder the repo
 
 ## Models and effort per step
 
-Defaults. Override order, highest first: command arguments (`--model plan=opus`, `--model codex=<id>`, `--effort implement=high`), the `model=` / `effort=` on a task line, `flow.yml` in the feature folder, `~/.claude/spec-flow.yml`, this table. `opus` means Opus 5.5.
+Defaults. Override order, highest first: command arguments (`--model plan=opus`, `--model codex=<id>`, `--effort implement=low`), the `model=` / `effort=` on a task line, `flow.yml` in the feature folder, `~/.claude/spec-flow.yml`, this table. `opus` means Opus 5.5, `sonnet` Sonnet 5.5, `haiku` Haiku 5.5, `fable` Fable 5.2.
+
+**Effort cap: nothing in this flow runs above medium.** That covers every step, task, subagent, judge, critic, reviewer, fallback reviewer and both Codex calls. If an override, a task line or a config file asks for `high`, `xhigh` or `max`, run it at `medium` and note it once in `state.md`.
+
+**Fable runs only the plan.** Steps 3 and 3c run on `fable`. Every other step that needs a strong model runs on `opus`, and the hard calls are referred to Fable through the advisor (see "Advisor").
 
 | # | Step | Runs as | Model | Effort |
 |---|------|---------|-------|--------|
-| 1 | Spec and outcomes (draft) | lead | fable | high |
+| 1 | Spec and outcomes (draft) | lead | opus | medium |
 | 2 | Clarifying questions, one at a time, then finalise the spec | lead | opus | medium |
 | | **Stop 1: approve the spec** | | | |
-| 3 | Plan | Plan subagent | fable | high |
-| 3b | Codex plan review | `codex` CLI, read-only | gpt-6-sol | high |
+| 3 | Plan | Plan subagent | fable | medium |
+| 3b | Codex plan review | `codex` CLI, read-only | gpt-6-sol | medium |
 | 3c | Adjust plan for findings | Plan subagent | fable | medium |
 | 4 | Tasks, each with method, model and effort | subagent | sonnet | medium |
 | 4b | HTML plan summary with diagrams and UI designs | subagent | opus | medium |
 | | **Stop 2: approve the plan and tasks** | | | |
-| 5 | Implement (per task) | subagent, or lead for small tasks | the task's own model (sonnet or opus) | the task's own effort |
-| 6 | Test (per task): write or extend the focused test and run it | the implementing subagent; a separate subagent for `risk` tasks | the task's own model; sonnet for `risk` | the task's own effort; low for `risk` |
-| 6b | Check in the running app (`/verify`), UI and flow tasks only | subagent | same as the task | low |
-| 7 | Codex code review | `codex` CLI, read-only | gpt-6-sol | high |
-| 7b | Security check (vibe-security) | read-only subagent | opus, or fable for a complex feature | high |
-| 8 | Fix findings | subagent | sonnet (opus for blocker/high) | medium (high) |
+| 5 | Implement (per task) | subagent, or lead for small tasks | the task's own model (sonnet or opus) | the task's own effort (low or medium) |
+| 6 | Test (per task): write or extend the focused test and run it | separate test subagent | haiku | low |
+| 6b | Check in the running app (`/verify`), UI and flow tasks only | subagent | haiku | low |
+| 7 | Codex code review | `codex` CLI, read-only | gpt-6-sol | medium |
+| 7b | Security check (vibe-security) | read-only subagent | opus | medium |
+| 8 | Fix findings | subagent | sonnet (opus for blocker/high findings) | medium |
 | 9 | Summary | lead | haiku | low |
+| any | Fable advice, only at the points under "Advisor" | advisor, else read-only subagent | fable | medium |
 
-Pass `model` and `effort` on each Agent call. If the running version cannot set effort per subagent, note it once and carry on with the model only. If the lead is not on the step 1 model, tell the user at the start which model and effort to switch to (`/model`, `/effort`). If a model in the table is not available on this account, note it and use the next strongest one.
+Pass `model` and `effort` on each Agent call. If the running version cannot set effort per subagent, note it once and carry on with the model only. If the lead is not on the step 1 model, tell the user at the start which model and effort to switch to (`/model`, `/effort`). If a model in the table is not available on this account, note it and use the next strongest one, still at medium effort or below.
 
-Both Codex steps always pass the model explicitly (`-m` on `codex exec`, `-c model=` on `codex review`, which has no `-m`), so they do not depend on the repo's or the machine's Codex default. If Codex rejects the model name, retry once without the model override and record in the review file which model actually ran.
+Both Codex steps always pass the model and the effort explicitly (`-m` on `codex exec`, `-c model=` on `codex review`, which has no `-m`; `-c model_reasoning_effort='"medium"'` on both), so they do not depend on the repo's or the machine's Codex default. If Codex rejects the model name, retry once without the model override and record in the review file which model actually ran.
 
-**Complex feature** (decides the reviewer model when Codex is unavailable, and the step 7b model): any `risk` task, more than 15 tasks, a schema migration, or changes across more than one service, app or repo. Complex uses `fable`; anything else uses `opus`. Record the classification in `state.md` at stop 2.
+**Complex feature**: any `risk` task, more than 15 tasks, a schema migration, or changes across more than one service, app or repo. A complex feature still runs on the models and effort above; the difference is that it always gets the Fable advice at the step 7b point under "Advisor". Record the classification in `state.md` at stop 2.
 
 ## Advisor
 
 If the user has an advisor model set (`/advisor`, or `advisorModel` in settings), the running model can consult it at key moments, and subagents inherit it. The advisor reads the whole conversation on every call, so use it at the points below and not on routine work.
 
-- **Check once at the start.** Record in `state.md` whether an advisor is on and which model (`/advisor` with no argument prints it). If none is set, carry on without one; do not set it yourself. The setup to recommend, once, if the user asks: `fable` (needs Fable access and, on some plans, consent to bill Fable to usage credits), else `opus`.
-- **Pairing.** An advisor must rank at or above the model it advises. A Fable advisor covers every step; an Opus advisor covers the Sonnet and Opus steps, and the Fable steps run without it. That is expected; do not change a step's model to get an advisor.
-- **When to consult.** Put "consult the advisor" in these briefs:
+Only the plan runs on Fable, so the advisor is how this flow refers the hard calls in the other steps to Fable.
+
+- **Check once at the start.** Record in `state.md` whether an advisor is on and which model (`/advisor` with no argument prints it). If it is not `fable`, tell the user once, in one line, that `/advisor fable` turns it on (it needs Fable access and, on some plans, consent to bill Fable to usage credits), then carry on. Do not set it yourself and do not wait for them.
+- **Fable advice without an advisor.** When no Fable advisor is on, send the same questions to a read-only subagent on `fable` at medium effort instead. Brief it with the task line or finding, the relevant part of the spec and plan, the options you are weighing, and the diff if there is one. Ask for a recommendation and its reason in ten lines or fewer. Use it only at the points below, at most once per point. If Fable is not available on this account, carry on without it and say so in the summary.
+- **Pairing.** A Fable advisor covers every step, including the Fable plan steps.
+- **When to consult.** Put "consult the advisor" in these briefs (or run the Fable advice subagent at these points):
+  - step 1, when the outcomes or scope are unclear enough that two reasonable specs would differ: before step 2;
   - step 5, a `risk` task: before choosing the approach, and before reporting PASS;
   - step 5, any task whose test fails: before the second attempt (a second failure blocks the task);
+  - step 7b, a complex feature, or any Critical or High security finding: before it is reported;
   - step 8, a blocker or high finding whose root cause is not obvious: before changing code.
-- **Not a review.** The advisor has seen the conversation, so it is not independent. It never replaces the step 3b plan review, the step 7 code review, their degraded fallback reviewer, or the step 7b security check, and its advice is not recorded as a review finding.
+- **Not a review.** The advisor has seen the conversation, so it is not independent, and the Fable advice subagent works from your framing. Neither replaces the step 3b plan review, the step 7 code review, their degraded fallback reviewer, or the step 7b security check, and its advice is not recorded as a review finding.
+- Record in `summary.md` which advisor or Fable advice ran, and where. Never mention it in commits, PRs or issues (see "No AI attribution").
 
 ## Before you start
 
@@ -120,12 +131,12 @@ Where something is unknown, make an informed guess if a reasonable default exist
 Before any tasks are written, have Codex review the plan read-only. From the repo root:
 
 ```bash
-codex exec -m gpt-6-sol -s read-only -c model_reasoning_effort='"high"' "Review <root>/<slug>/plan.md against <root>/<slug>/spec.md and the code it touches. Check scope against the outcomes, wrong assumptions about the existing code and library versions, architecture, access control and security, migrations and compatibility, test strategy, rollback, and anything simpler that would meet the same outcomes. Report findings as blocker, high, medium or low, each with the plan section, evidence from the repo, and a recommendation. Do not edit files."
+codex exec -m gpt-6-sol -s read-only -c model_reasoning_effort='"medium"' "Review <root>/<slug>/plan.md against <root>/<slug>/spec.md and the code it touches. Check scope against the outcomes, wrong assumptions about the existing code and library versions, architecture, access control and security, migrations and compatibility, test strategy, rollback, and anything simpler that would meet the same outcomes. Report findings as blocker, high, medium or low, each with the plan section, evidence from the repo, and a recommendation. Do not edit files."
 ```
 
 Save the output to `plan-review.md` with the model, date and the plan's hash.
 
-**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the same review as a read-only subagent in a fresh context that has not seen the planning conversation, on `fable` at high effort for a complex feature, otherwise `opus` (Opus 5.5) at high effort (see "Complex feature"). Give it the same instructions as the Codex prompt. Mark `plan-review.md` as `mode: degraded (not independent)` with the model used.
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the same review as a read-only subagent in a fresh context that has not seen the planning conversation, on `opus` at medium effort. Give it the same instructions as the Codex prompt. Mark `plan-review.md` as `mode: degraded (not independent)` with the model used.
 
 ## Step 3c. Adjust the plan
 
@@ -146,21 +157,23 @@ Update `plan.md` for the accepted findings, and `spec.md` if an acceptance crite
       Test: npm test -- src/__tests__/queue-health.test.ts
       Done: 403 for a team leader on another team's queue? Count matches the fixture? Error body has `code`?
       Docs: /vercel/next.js (route handlers)
-- [ ] T004 [O2] [risk] [method:direct] [model=opus effort=high] Add the team-scoping guard in src/lib/queue-health-server.ts
+- [ ] T004 [O2] [risk] [method:direct] [model=opus effort=medium] Add the team-scoping guard in src/lib/queue-health-server.ts
       Test: npm test -- src/__tests__/queue-health-scope.test.ts
       Done: Unassigned queue hidden from team leaders? Manager sees all? Guard runs server side?
 ```
 
 - `[P]` can run in parallel (touches no file another open task touches). `[O2]` is the outcome it serves.
-- **Method**: `direct` (do it once; the usual choice), `bestof:N` (N independent attempts in separate worktrees, a separate judge on opus/high picks one blind), `gauntlet` (builder against a critic comparing with a named reference, capped at 2 rounds unless told otherwise). Use the last two only where several designs are plausible or there is a real reference to beat. For these, the task's model and effort apply to the builders; the judge or critic is opus/high.
-- **Model and effort**, chosen per task:
+- **Method**: `direct` (do it once; the usual choice), `bestof:N` (N independent attempts in separate worktrees, a separate judge on opus/medium picks one blind), `gauntlet` (builder against a critic comparing with a named reference, capped at 2 rounds unless told otherwise). Use the last two only where several designs are plausible or there is a real reference to beat. For these, the task's model and effort apply to the builders; the judge or critic is opus/medium.
+- **Model and effort**, chosen per task (never above medium):
 
 | Kind of task | Model | Effort |
 |---|---|---|
 | Setup, config, wiring, renames, copy changes | sonnet | low |
-| Ordinary feature code, tests from a clear contract, UI from an approved design | sonnet | medium |
+| Ordinary feature code, UI from an approved design | sonnet | medium |
 | Several files with tricky interplay, a non-obvious algorithm, a difficult refactor | opus | medium |
-| `risk` tasks: auth, access control, migrations, money, personal data, infrastructure | opus | high |
+| `risk` tasks: auth, access control, migrations, money, personal data, infrastructure | opus | medium, plus Fable advice (see "Advisor") |
+
+Tests are not a task kind of their own: every task's test is written and run by a haiku subagent in step 6.
 
 - Tag `risk` on anything in the last row.
 - Every task has a test command and 3 to 6 done checks, each checkable in about ten seconds.
@@ -181,7 +194,7 @@ Sections, in this order:
 5. **Diagrams**: draw the ones the plan actually needs, as inline SVG: a flow or sequence diagram of the main path, the data model (tables and relations) when it changes, and the component or service layout when more than one part is involved. Leave out a diagram that would only restate a list.
 6. **UI designs**: for every screen, page, dialog or component that is added or changed, a rendered HTML/CSS mockup at realistic size with realistic sample data, showing the main state plus empty, loading and error states where they differ. Label each with the task IDs that build it, the library components it uses, and which roles can see it. Keep it free of the usual signs of an AI-made page (see "No AI look" below). If the feature has no UI, say so in one line.
 7. **Tasks**: a table with ID, task, outcome, method, model, effort, test command and done checks, with `risk` tasks marked; then a dependency view showing the order and what can run in parallel.
-8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (separate tests for `risk` tasks on sonnet/low, code review on gpt-6-sol/high, security check, fixes, summary), and whether the feature is classed as complex.
+8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (tests per task on haiku/low, code review on gpt-6-sol/medium, security check on opus/medium, fixes, summary, and the Fable advice points expected), and whether the feature is classed as complex.
 9. **Plan review**: findings accepted, rejected (with the reason) and held, and whether the review was independent.
 
 **No AI look.** Mockups, and the screens built from them, follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
@@ -207,9 +220,9 @@ Run each task on the model and effort written on its line. For each task, give t
 
 **Docs while implementing.** Tell the subagent: before using an API it has not already seen used in this repo, or one whose behaviour changed between versions, query Context7 (`query-docs` with the given library ID, or `resolve-library-id` first for a library not listed) and follow the installed version. Do not guess signatures or options. Without Context7, read the type definitions or docs in the installed package instead.
 
-**The implementer tests its own task.** The implementing subagent writes or extends the focused test, runs it, and reports what it changed and PASS or FAIL on every done check with evidence (command output, a number, a quoted line). The done checks are the completion criteria, so do not add a re-check or a "double-check your work" line to the brief. A separate test subagent per task adds cost without adding accuracy on current models.
+**Tests run on haiku.** The implementing subagent reports what it changed. Then a separate test subagent on `haiku` at low effort, working in the same branch or worktree, writes or extends the focused test, runs it, and reports PASS or FAIL on every done check with evidence (command output, a number, a quoted line). Brief it with the task line, the done checks, the test command, the files changed and an existing test file to copy the style from. It changes test files only. The done checks are the completion criteria, so do not add a re-check or a "double-check your work" line to the brief.
 
-For a `risk` task, keep an independent check: a separate test subagent on `sonnet` at low effort, working in the same branch or worktree, writes or runs the test and reports PASS or FAIL on every done check with evidence. It does not change code outside the test files. If the test fails because of the implementation, the failure goes back to a subagent on the task's own model. A task is ticked only when its test passes and every check is PASS. Run focused tests only; the full suite runs once, before step 7.
+If the haiku test does not run, or clearly tests the wrong thing, after one try, have it written on `sonnet` at low effort instead and note it on the task. If the test fails because of the implementation, the failure goes back to a subagent on the task's own model. A task is ticked only when its test passes and every check is PASS. Run focused tests only; the full suite runs once, before step 7.
 
 **Use it like a user (step 6b).** For a task that changes something a user sees or does (a screen, a flow, an API response a client renders), after the focused test passes, run `/verify` with the task's done checks as its focus. Attach the evidence it produces (screenshots, the response body, the steps it took) to the task's PASS report. For a screen, also check the screenshots against the "No AI look" list in step 4b and report any item found as a FAIL unless the approved design kept it on purpose. If `/verify` cannot launch the app, say so on the task and mark that check "not verified in the app", not PASS. Skip this for back-end-only, config or docs tasks. The first successful run records how to launch the app in `.claude/skills/verify/SKILL.md`; commit that file with the task.
 
@@ -222,18 +235,18 @@ Before the code review, run `/verify` once on the whole feature, walking each sp
 Run the full suite (or the repo's pre-PR test command) first. Run the attribution check command from "No AI attribution" on the feature branch and clear every hit. Then, from the repo root:
 
 ```bash
-codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"high"'
+codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"medium"'
 ```
 
 Use `--uncommitted` if nothing is committed. Save the output to `review.md` under `## Code review` with the diff hash, model, date and findings as blocker / high / medium / low, each with file, line, evidence and recommendation.
 
-**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context, on `fable` at high effort for a complex feature, otherwise `opus` (Opus 5.5) at high effort. Brief it with the diff against the integration branch, the spec, the plan and the repo's rules, and ask for correctness, security and authorization, data integrity, compatibility and test gaps, using the same severity format. Mark the section `mode: degraded (not independent)` with the model used. For `risk` work, say in the summary that the review was not independent.
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context, on `opus` at medium effort. Brief it with the diff against the integration branch, the spec, the plan and the repo's rules, and ask for correctness, security and authorization, data integrity, compatibility and test gaps, using the same severity format. Mark the section `mode: degraded (not independent)` with the model used. For `risk` work, say in the summary that the review was not independent.
 
 ## Step 7b. Security check (vibe-security)
 
 Run straight after the code review, before any fixes, on the same diff. It runs whether or not Codex was available.
 
-- Use a read-only subagent in a fresh context, on `fable` at high effort for a complex feature, otherwise `opus` at high effort.
+- Use a read-only subagent in a fresh context, on `opus` at medium effort. For a complex feature, or any Critical or High finding, get the Fable advice before reporting (see "Advisor").
 - If the `vibe-security` skill is available, preload it (or tell the subagent to read it and its reference files) and run its diff-scoped mode on the changed files and the code paths they call, including its disprove pass for Critical and High findings. Without the skill, audit the same scope for: hardcoded or client-exposed secrets (including `NEXT_PUBLIC_`/`VITE_` variables and committed `.env` files); access control enforced server side, including object-level (IDOR) and role checks; authentication and session or token handling; injection (SQL, command, path traversal) and input validation; XSS, CSRF and open redirects; SSRF and unsafe outbound requests; file upload handling; rate limiting on auth and expensive endpoints; webhook signature checks; sensitive data in logs, errors and responses; security headers and production config.
 - Tell it not to repeat findings already in `## Code review` unless it has new evidence, and to report only real security issues, not style.
 - Append the results to the same `review.md` under `## Security check (vibe-security)`, with the model used. Map severities: Critical to `blocker`, High to `high`, Medium to `medium`, Low to `low`. Each finding has file, line, the vulnerability, what an attacker could do, and the fix.
