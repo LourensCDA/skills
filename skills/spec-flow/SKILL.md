@@ -15,7 +15,7 @@ You are the lead. You stay in the main conversation, keep it small, and hand eac
 There are exactly two, and no others:
 
 1. **After step 2**: show the finalised spec and wait for approval. (The clarifying questions in step 2 are a dialogue, not a stop point: each one waits for its answer.)
-2. **After step 4b**: show the HTML plan summary (plan, plan-review outcome, task list, diagrams and UI designs) and wait for approval.
+2. **After step 4b**: show the HTML plan summary (what the feature achieves, a diagram and UI examples) and wait for approval.
    With it, give the user the ready-to-paste `/goal` line from "Keep it running with /goal". Pasting that line counts as the approval.
 
 After the second approval, run steps 5 to 9 through to the summary without stopping or asking. Anything that would have been a question becomes a recorded assumption or a blocked item in the summary (see "Running to completion").
@@ -44,7 +44,7 @@ Defaults. Override order, highest first: command arguments (`--model plan=opus`,
 | 3b fallback | Plan review when Codex is unavailable | read-only subagent | fable | medium |
 | 3c | Adjust plan for findings | Plan subagent | fable | medium |
 | 4 | Tasks, each with method, model and effort | subagent | sonnet | medium |
-| 4b | HTML plan summary with diagrams and UI designs | subagent | opus | medium |
+| 4b | HTML plan summary (3-minute read, diagram and UI examples) | subagent | opus | medium |
 | | **Stop 2: approve the plan and tasks** | | | |
 | 5 | Implement (per task) | subagent, or lead for small tasks | the task's own model (sonnet or opus) | the task's own effort (low or medium) |
 | 6 | Test (per task): write or extend the focused test and run it | separate test subagent | haiku | low |
@@ -183,23 +183,19 @@ Tests are not a task kind of their own: every task's test is written and run by 
 
 ## Step 4b. HTML plan summary
 
-Write `plan-summary.html`: one self-contained file (inline CSS and JavaScript, inline SVG, no external requests) that the user can open in a browser and read without the Markdown files. Use the repo's own theme and component look for anything that represents the UI.
-
-**Design against real components.** Before drawing mockups, identify the UI library and version the repo uses (for example MUI, a data grid, a date picker, a chart library). With Context7, query the docs for each component the mockups depend on (props, variants, built-in toolbars, density, empty and loading states) so every design is something the library can actually render at that version, and note the component name under each mockup. Without Context7, use the repo's existing screens and the library's type definitions as the reference.
+Write `plan-summary.html`: one short, self-contained page (inline CSS and SVG, no external requests) that the user can read in **3 minutes or less**, about 600 words of prose at most, not counting the mockups and diagram labels. It answers one question: what will this feature achieve, and what will it look like? The Markdown files hold the detail; the page does not repeat them.
 
 Sections, in this order:
 
-1. **Header**: feature name, branch, date, and a one-paragraph summary of what will be built.
-2. **Decisions for you**: anything held from step 3c, each with the recommended option and the alternative. Omit the section if there are none.
-3. **Outcomes**: each outcome with its acceptance criteria.
-4. **Plan**: the approach, the alternatives rejected and why, files and modules touched, data model and migrations, contracts, access control, rollout and rollback, risks, and the library references.
-5. **Diagrams**: draw the ones the plan actually needs, as inline SVG: a flow or sequence diagram of the main path, the data model (tables and relations) when it changes, and the component or service layout when more than one part is involved. Leave out a diagram that would only restate a list.
-6. **UI designs**: for every screen, page, dialog or component that is added or changed, a rendered HTML/CSS mockup at realistic size with realistic sample data, showing the main state plus empty, loading and error states where they differ. Label each with the task IDs that build it, the library components it uses, and which roles can see it. Keep it free of the usual signs of an AI-made page (see "No AI look" below). If the feature has no UI, say so in one line.
-7. **Tasks**: a table with ID, task, outcome, method, model, effort, test command and done checks, with `risk` tasks marked; then a dependency view showing the order and what can run in parallel.
-8. **Cost shape**: counts of tasks by model and effort, and by method, plus the fixed steps still to run (tests per task on haiku/low, code review on gpt-6-sol/medium, security check on opus or fable/medium, fixes, summary, and the Fable advice points expected), and whether the feature is classed as complex.
-9. **Plan review**: findings accepted, rejected (with the reason) and held, and whether the review was independent.
+1. **What it achieves**: the feature name and two or three sentences on the problem and the result. Then the outcomes as a short list, one line each, in plain words.
+2. **Decisions for you**: only if something was held from step 3c. One line each: the recommended option and the alternative.
+3. **How it works**: one simple diagram (inline SVG) of the main flow, with at most about 8 boxes, and three to five lines on the approach. Add a second diagram only if the data model changes.
+4. **UI examples**: one rendered HTML/CSS mockup per main screen or component that is added or changed, in its main state with realistic sample data, using the repo's own theme. Show an empty or error state only where it matters to the user. At most three mockups; name any other changed screens in one line. Below each, one line: which roles see it. If the feature has no UI, say so in one line.
+5. **At a glance**: one line each for the number of tasks (and how many are `risk`), whether the plan review changed anything, and the main risk.
 
-**No AI look.** Mockups, and the screens built from them, follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
+Keep it plain. Leave out the file list, contracts, the task table, model and effort per task, cost shape, library references and review findings; they live in `plan.md`, `tasks.md` and `plan-review.md`, and the page links to them by name in one line at the bottom.
+
+**Mockups must be buildable.** Draw them with the UI library the repo uses, at its installed version. Check the components with Context7 where available, otherwise against the repo's existing screens and the library's type definitions. Follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
 
 - a small label above every heading, or tracked-capital labels everywhere;
 - one word of a heading in a different colour;
@@ -208,9 +204,9 @@ Sections, in this order:
 - a form that shows a success message without sending anything;
 - a top section that does not fit the screen, or a layout that breaks at phone width when the screen is meant for phones.
 
-A rule from the repo's design system wins over this list. Note any item kept on purpose, and why, under the mockup.
+A rule from the repo's design system wins over this list.
 
-Open the file in a browser or render it once to check that it displays correctly and that every task in `tasks.md` appears in it. The Markdown files stay the source of truth: if the user asks for changes, update `plan.md` / `tasks.md` first and regenerate the HTML.
+Render the page once to check that it displays correctly and reads in about 3 minutes; if it runs long, cut words, not mockups. The Markdown files stay the source of truth: if the user asks for changes, update `plan.md` / `tasks.md` first and regenerate the HTML.
 
 **Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them. This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
 
