@@ -195,7 +195,9 @@ Sections, in this order:
 
 Keep it plain. Leave out the file list, contracts, the task table, model and effort per task, cost shape, library references and review findings; they live in `plan.md`, `tasks.md` and `plan-review.md`, and the page links to them by name in one line at the bottom.
 
-**Mockups must be buildable.** Draw them with the UI library the repo uses, at its installed version. Check the components with Context7 where available, otherwise against the repo's existing screens and the library's type definitions. Follow the repo's design and avoid the habits that make a page look AI-made (the list in Hallmark's checks):
+**Mockups must be buildable.** Draw them with the UI library the repo uses, at its installed version. Check the components with Context7 where available, otherwise against the repo's existing screens and the library's type definitions. Follow the repo's design.
+
+**No AI look.** Mockups, and the screens built from them, avoid the habits that make a page look AI-made (the list in Hallmark's checks):
 
 - a small label above every heading, or tracked-capital labels everywhere;
 - one word of a heading in a different colour;
