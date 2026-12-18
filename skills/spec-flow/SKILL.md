@@ -12,13 +12,13 @@ You are the lead. You stay in the main conversation, keep it small, and hand eac
 
 ## Stop points
 
-There are exactly two, and no others:
+There are at most two, and no others:
 
-1. **After step 2**: show the finalised spec and wait for approval. (The decision list in step 2 is a dialogue, not a stop point: it waits for the reply.)
+1. **After step 2, only when something blocks**: show the finalised spec and wait for approval. Something blocks when a clarifying question is still unanswered, or an assumption in the finalised spec would change scope, security or the user experience. When nothing blocks, do not stop: say so in one line and run steps 3 to 4b straight through. (The decision list in step 2 is a dialogue, not a stop point: it waits for the reply.)
 2. **After step 4b**: show the HTML plan summary (what the feature achieves, a diagram and UI examples) and wait for approval.
    With it, give the user the ready-to-paste `/goal` line from "Keep it running with /goal". Pasting that line counts as the approval.
 
-After the second approval, run steps 5 to 9 through to the summary without stopping or asking. Anything that would have been a question becomes a recorded assumption or a blocked item in the summary (see "Running to completion").
+After the stop 2 approval, run steps 5 to 9 through to the summary without stopping or asking. Anything that would have been a question becomes a recorded assumption or a blocked item in the summary (see "Running to completion").
 
 ## Where files go
 
@@ -38,7 +38,7 @@ Defaults. Override order, highest first: command arguments (`--model plan=opus`,
 |---|------|---------|-------|--------|
 | 1 | Spec and outcomes (draft) | lead | opus | medium |
 | 2 | Clarifying decisions in one list, then finalise the spec | lead | opus | medium |
-| | **Stop 1: approve the spec** | | | |
+| | **Stop 1: approve the spec, only when something blocks** | | | |
 | 3 | Plan | Plan subagent | fable | medium |
 | 3b | Codex plan review | `codex` CLI, read-only | gpt-6-sol | medium |
 | 3b fallback | Plan review when Codex is unavailable | read-only subagent | fable | medium |
@@ -127,7 +127,7 @@ Where something is unknown, make an informed guess if a reasonable default exist
 
 **Finalise the spec.** Resolve every remaining marker with a stated assumption under `## Assumptions`, check the spec for contradictions and leftover placeholders, and confirm each outcome has acceptance criteria.
 
-**Stop 1.** Show the finalised spec with a short list of what the answers changed and any assumptions made. Continue when the user approves it.
+**Stop 1 (only when something blocks).** If a question is still unanswered, or an assumption would change scope, security or the user experience, show the finalised spec with a short list of what the answers changed, the assumptions made and what blocks. Continue when the user approves it. Otherwise do not stop: say "Spec final, no blockers; going on to the plan" in one line, and list the assumptions again at stop 2.
 
 ## Step 3. Plan
 
@@ -221,7 +221,7 @@ A rule from the repo's design system wins over this list.
 
 Render the page once to check that it displays correctly and reads in about 3 minutes; if it runs long, cut words, not mockups. The Markdown files stay the source of truth: if the user asks for changes, update `plan.md` / `tasks.md` first and regenerate the HTML.
 
-**Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them (they answer with the step 2 reply codes, such as `ok` or `3b`). This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
+**Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them (they answer with the step 2 reply codes, such as `ok` or `3b`). If stop 1 was skipped, list the spec assumptions too. This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
 
 ## Step 5 and 6. Implement and test, task by task
 

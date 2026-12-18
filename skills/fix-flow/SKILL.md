@@ -36,7 +36,9 @@ While it is active, end each turn with one line of evidence (the last test comma
 
 ## Models and effort per step
 
-Defaults. Command arguments override them (`--model fix=opus`, `--effort review=high`). `opus` means Opus 5.5 (`claude-opus-5-5`), `sonnet` means Sonnet 5.5 (`claude-sonnet-5-5`), `haiku` means Haiku 5.5 (`claude-haiku-5-5`), `fable` means Fable 5.2 (`claude-fable-5-2`).
+Defaults. Command arguments override them (`--model fix=opus`, `--effort review=low`). `opus` means Opus 5.5 (`claude-opus-5-5`), `sonnet` means Sonnet 5.5 (`claude-sonnet-5-5`), `haiku` means Haiku 5.5 (`claude-haiku-5-5`), `fable` means Fable 5.2 (`claude-fable-5-2`).
+
+**Effort never goes above `medium`.** Not in this table and not in a command argument. Cap anything higher at `medium` and say so once.
 
 | # | Step | Runs as | Model | Effort |
 |---|------|---------|-------|--------|
@@ -44,12 +46,12 @@ Defaults. Command arguments override them (`--model fix=opus`, `--effort review=
 | 1b | Clarifying decisions in one list | lead | opus | medium |
 | 2 | Create the GitHub issue | lead | opus | low |
 | 3 | Branch and regression test | lead cuts the branch; subagent writes the test | haiku | low |
-| 4 | Fix | lead for a small fix, else subagent | sonnet (opus for `risk` or tricky interplay) | medium (high for `risk`) |
-| 5 | Codex code review | `codex` CLI, read-only | gpt-6-sol (GPT-6 Sol) | high |
-| 5b | Security check (vibe-security), only when relevant | read-only subagent | opus | high |
+| 4 | Fix | lead for a small fix, else subagent | sonnet (opus for `risk` or tricky interplay) | medium |
+| 5 | Codex code review | `codex` CLI, read-only | gpt-6-sol (GPT-6 Sol) | medium |
+| 5b | Security check (vibe-security), only when relevant | read-only subagent | opus | medium |
 | 6 | Fix findings | lead or subagent | sonnet (opus for blocker/high) | medium |
 | 7 | PR that closes the issue | lead | sonnet | low |
-| any | Fable consult, only at the points under "Advisor" | advisor, else read-only subagent | fable | high |
+| any | Fable consult, only at the points under "Advisor" | advisor, else read-only subagent | fable | medium |
 
 Steps 5 and 5b run in parallel. If the running version cannot set effort per subagent, note it once and carry on with the model only. If a model is not available on this account, use the next strongest one and say so.
 
@@ -59,7 +61,7 @@ If the user has an advisor model set (`/advisor`, or `advisorModel` in settings)
 
 No numbered step runs on Fable, so the advisor is how this flow refers the hard calls to Fable. **Check once at the start** which advisor is on (`/advisor` with no argument prints it). If it is not `fable`, tell the user once, in one line, that `/advisor fable` turns it on (it needs Fable access and, on some plans, consent to bill Fable to usage credits), then carry on. Do not set it yourself and do not wait for them.
 
-**Fable consult without an advisor.** When no Fable advisor is on, send the same questions to a read-only subagent on `fable` at high effort instead. Brief it with the problem statement or issue text, the root cause with file and line, the options you are weighing, and the diff if there is one. Ask for a recommendation and its reason in ten lines or fewer. Use it only at the points below, at most once per point. If Fable is not available on this account, use the Opus advisor or carry on without one, and say so in the final message.
+**Fable consult without an advisor.** When no Fable advisor is on, send the same questions to a read-only subagent on `fable` at medium effort instead. Brief it with the problem statement or issue text, the root cause with file and line, the options you are weighing, and the diff if there is one. Ask for a recommendation and its reason in ten lines or fewer. Use it only at the points below, at most once per point. If Fable is not available on this account, use the Opus advisor or carry on without one, and say so in the final message.
 
 - **When to consult.** Ask the advisor (or the Fable consult):
   - step 1, when the root cause is uncertain or there is more than one reasonable fix: before the step 2 stop point;
@@ -168,7 +170,7 @@ Leave out `## Clarifications` when nothing was asked. Then apply the conditional
 From the repo root, after committing to the fix branch (commit with `git commit -F <file>` and run the attribution check command from "No AI attribution" straight after):
 
 ```bash
-codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"high"'
+codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoning_effort='"medium"'
 ```
 
 Use `--uncommitted` if nothing is committed yet. If Codex rejects the model name, retry once without the model override (`-c model=...`) and note which model ran.
@@ -181,13 +183,13 @@ git diff <integration-branch>... | grep -inE '^\+.*(TODO|FIXME|not implemented|p
 
 Check each hit against the issue's "Done when" list. Where a requirement is not met, record a high finding with `source: comment scan`, the file and line, and the requirement. A hit that is only a note about later work, with an owner or ticket, is not a finding.
 
-**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context on `opus` at high effort. Brief it with the issue, the diff against the integration branch and the repo's rules, and ask for correctness, regressions, security and authorization, data integrity and test gaps, as blocker / high / medium / low with file, line, evidence and fix. Note in the PR that the review was not independent.
+**If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context on `opus` at medium effort. Brief it with the issue, the diff against the integration branch and the repo's rules, and ask for correctness, regressions, security and authorization, data integrity and test gaps, as blocker / high / medium / low with file, line, evidence and fix. Note in the PR that the review was not independent.
 
 ## Step 5b. Security check (only when relevant)
 
 Run it in parallel with step 5 when the diff touches any of: auth or sessions, access control or roles, input handling or validation, queries, file paths or uploads, outbound requests, secrets or config, payments, personal data, or the fix is `risk`. Skip it otherwise and say "security check skipped: no security-relevant code changed" in the PR.
 
-Use a read-only subagent in a fresh context on `opus` at high effort. If the `vibe-security` skill is available, have it run that skill's diff-scoped audit on the changed files and the code paths they call; otherwise give it the same checklist (secrets, server-side access control and IDOR, auth, injection, XSS/CSRF/open redirects, SSRF, uploads, sensitive data in logs and responses). Real security issues only, not style, and nothing already raised in step 5.
+Use a read-only subagent in a fresh context on `opus` at medium effort. If the `vibe-security` skill is available, have it run that skill's diff-scoped audit on the changed files and the code paths they call; otherwise give it the same checklist (secrets, server-side access control and IDOR, auth, injection, XSS/CSRF/open redirects, SSRF, uploads, sensitive data in logs and responses). Real security issues only, not style, and nothing already raised in step 5.
 
 ## Step 6. Fix findings
 
