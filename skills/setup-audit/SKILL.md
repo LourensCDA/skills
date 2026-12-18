@@ -163,6 +163,19 @@ In the report, offer a `skill-creator` benchmark (the same tasks with and withou
 
 Skills that only wrap a tool or a fixed procedure (for example `knowledge-graph`, `handoff`) have no useful without-skill baseline. Record them as Info, not as findings.
 
+## Step 6d. CLAUDE.md and AGENTS.md in the current repo
+
+Claude Code and Codex read different files. When a repo has both `CLAUDE.md` and `AGENTS.md`, Claude Code reads only `CLAUDE.md` by default, and Codex reads only `AGENTS.md`. The Codex reviews in `spec-flow`, `fix-flow` and `codex-review` then judge the code against rules that differ from the ones Claude worked to. Doc: https://code.claude.com/docs/en/memory#agents-md
+
+Check the repo root and `.claude\`:
+
+- Both files exist, and `CLAUDE.md` has no `@AGENTS.md` import (and `AGENTS.md` is not a link to `CLAUDE.md`): Medium. Fix: keep the shared rules in `AGENTS.md` and add the line `@AGENTS.md` to `CLAUDE.md`, or set Project instructions to `claude-md-and-agents-md` in `/config`.
+- Both files exist with the import, but a rule in one contradicts the other: Medium, with both locations.
+- Only `CLAUDE.md` exists and the repo uses a Codex review: Low. Codex gets no repo rules. Fix: move the shared rules to `AGENTS.md` and import it from `CLAUDE.md`.
+- Only `AGENTS.md` exists: pass on Claude Code v2.1.277 or later, which reads it directly. On an older version: Medium.
+
+Outside a repo, record this step as Info.
+
 ## Step 7. Report
 
 Start with one line: the number of findings at each severity. Then one table per severity, highest first, with these columns:

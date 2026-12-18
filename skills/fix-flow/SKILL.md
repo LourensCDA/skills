@@ -15,7 +15,7 @@ Use fix-flow when the change is a bug fix or a small change: about 1 to 5 files,
 
 ## Stop points
 
-- **Step 1b, clarifying questions.** Ask them one at a time and wait for each answer, as described in step 1b. When there is nothing worth asking, say so in one line and do not stop.
+- **Step 1b, clarifying decisions.** Show them in one list and wait for the reply, as described in step 1b. When there is nothing worth asking, say so in one line and do not stop.
 
 The second is conditional:
 
@@ -41,7 +41,7 @@ Defaults. Command arguments override them (`--model fix=opus`, `--effort review=
 | # | Step | Runs as | Model | Effort |
 |---|------|---------|-------|--------|
 | 1 | Reproduce and find the root cause | lead | opus | medium |
-| 1b | Clarifying questions | lead | opus | medium |
+| 1b | Clarifying decisions in one list | lead | opus | medium |
 | 2 | Create the GitHub issue | lead | opus | low |
 | 3 | Branch and regression test | lead cuts the branch; subagent writes the test | haiku | low |
 | 4 | Fix | lead for a small fix, else subagent | sonnet (opus for `risk` or tricky interplay) | medium (high for `risk`) |
@@ -90,23 +90,30 @@ If you cannot reproduce it after a reasonable attempt, say so in the issue and t
 
 If the request is too unclear to even start reproducing (you cannot tell which screen, endpoint, user or behaviour is meant), ask that one question first, using the format in step 1b, then continue.
 
-## Step 1b. Clarifying questions, one at a time
+## Step 1b. Clarifying decisions, in one list
 
 Once you have reviewed the request and done step 1, check what you still do not know before writing the issue or any code. Never fill a gap with a silent assumption about intent, expected behaviour or scope.
 
-**Build the queue.** Look for gaps across: the expected behaviour (what "fixed" looks like), who is affected (users, roles, tenants, environments), scope (which places with the same mistake should change, and which should not), edge cases and failure handling, data that is already wrong and whether it needs correcting, compatibility (API consumers, stored data, other apps), and how done is checked. Keep only questions whose answer would change the fix, the done checks or the regression test. Rank by impact times uncertainty and keep at most three. Do not show the queue.
+**Build the queue.** Look for gaps across: the expected behaviour (what "fixed" looks like), who is affected (users, roles, tenants, environments), scope (which places with the same mistake should change, and which should not), edge cases and failure handling, data that is already wrong and whether it needs correcting, compatibility (API consumers, stored data, other apps), and how done is checked. Keep only questions whose answer would change the fix, the done checks or the regression test. Drop any question the repo can answer: read the code, config, schema and docs first, and state what you find as a fact. Rank by impact times uncertainty and keep at most three. Do not pad the list, and do not show the queue.
 
-**Ask one question per message, never a batch.** For each question:
+**Show the decisions in one message.** Reading and typing cost the user more than deciding does, so give statements to approve, not questions to answer:
 
-1. State the question in one sentence, with the part of the fix it affects.
-2. Give your recommended answer first, with a one or two sentence reason.
-3. Offer the choices: for a multiple-choice question, a table of 2 to 4 mutually exclusive options (A, B, C...) plus a short free-text answer; for an open question, a suggested answer and ask for a reply of five words or fewer.
-4. Tell the user they can reply with the option letter, "yes" or "recommended" to accept your recommendation, or their own short answer.
-5. Wait for the answer. If it is ambiguous, ask for a quick disambiguation; that does not count as a new question.
+1. Number each decision and write it as one statement of what you will do if nobody objects, for example "1. The fix also covers the export page, which has the same mistake." Name the part of the fix it affects in a few words.
+2. Order by reach. A decision that would change the ones below it comes first.
+3. Under each statement, list the alternatives as lettered one-line options (`b`, `c`). The statement itself is option `a`. Give no reasons unless asked.
+4. Where no sensible default exists, write the item as a question, mark it `(open)` and ask for an answer of a few words.
+5. End with the reply key.
 
-After each answer, update the fix and the done checks it affects, and re-check the queue: a later question may no longer be needed, or a new one may now matter more.
+**Reply key**, shown as one line under the list:
 
-**Stop asking when** the queue is empty, three questions have been asked, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
+- `ok` accepts every decision.
+- `3b` takes alternative `b` for decision 3 and accepts the rest. Several codes apply together (`2b 5c`).
+- `3?` shows the reason and the trade-offs for decision 3 and changes nothing.
+- Any other text is read as an answer in the user's own words.
+
+**After the reply**, say in one line what was accepted and what changed, and update the fix and the done checks. If a change affects other decisions, show only those again, with the same numbers.
+
+**Stop asking when** no decision is open, two rounds have passed, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
 
 **When running unattended** (no one to answer, for example a scheduled or background run): do not block. Take your recommended answer for each question, carry on, and record each one under "Assumptions" in the issue and the PR.
 
@@ -165,6 +172,14 @@ codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoni
 ```
 
 Use `--uncommitted` if nothing is committed yet. If Codex rejects the model name, retry once without the model override (`-c model=...`) and note which model ran.
+
+**Excuse comments.** Before the review, scan the added lines of the diff for a comment that explains away missing work:
+
+```bash
+git diff <integration-branch>... | grep -inE '^\+.*(TODO|FIXME|not implemented|placeholder|stub|for now|simplified|skipp?ed|left as|in a real|out of scope)'
+```
+
+Check each hit against the issue's "Done when" list. Where a requirement is not met, record a high finding with `source: comment scan`, the file and line, and the requirement. A hit that is only a note about later work, with an owner or ticket, is not a finding.
 
 **If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context on `opus` at high effort. Brief it with the issue, the diff against the integration branch and the repo's rules, and ask for correctness, regressions, security and authorization, data integrity and test gaps, as blocker / high / medium / low with file, line, evidence and fix. Note in the PR that the review was not independent.
 

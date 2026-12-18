@@ -10,8 +10,8 @@ Each skill is a folder with a `SKILL.md` file. Copy the ones you want; none of t
 
 | Skill | What it does | Uses |
 | - | - | - |
-| [spec-flow](skills/spec-flow/SKILL.md) | Runs a feature end to end: spec and outcomes, clarifying questions, plan, independent plan review, tasks with a model and effort each, an HTML plan summary with UI designs, implementation, tests per task, code review, security check, fixes and a summary. Gives you a `/goal` line to keep it running until every task is done or blocked. | vibe-security, handoff; Codex CLI optional |
-| [fix-flow](skills/fix-flow/SKILL.md) | Takes a bug or small change from report to a PR that closes its GitHub issue: root cause, clarifying questions, issue, regression test, fix, review, security check when relevant. Gives you a `/goal` line to keep it running to the PR. | `gh`, vibe-security; Codex CLI optional |
+| [spec-flow](skills/spec-flow/SKILL.md) | Runs a feature end to end: spec and outcomes, a short list of decisions to confirm (answer with codes such as `3b`), plan, independent plan review, tasks with a model and effort each, an HTML plan summary with UI designs, implementation, tests per task, code review, security check, fixes and a summary. Gives you a `/goal` line to keep it running until every task is done or blocked. | vibe-security, handoff; Codex CLI optional |
+| [fix-flow](skills/fix-flow/SKILL.md) | Takes a bug or small change from report to a PR that closes its GitHub issue: root cause, a short list of decisions to confirm, issue, regression test, fix, review with a scan for comments that excuse missing work, security check when relevant. Gives you a `/goal` line to keep it running to the PR. | `gh`, vibe-security; Codex CLI optional |
 | [work-todos](skills/work-todos/SKILL.md) | Works through every due row on the repo's task board unattended: one branch per row, implement, test, review, commit locally. Never pushes. Pauses and resumes across usage limits. | todo, commit-message |
 
 ### Review and security
@@ -20,7 +20,7 @@ Each skill is a folder with a `SKILL.md` file. Copy the ones you want; none of t
 | - | - | - |
 | [vibe-security](skills/vibe-security/SKILL.md) | Audits a codebase or a diff for the security mistakes AI-written apps make: exposed keys, client-side access control, auth gaps, injection, payments, AI keys. A full-audit mode maps the app, hunts with parallel subagents and has a fresh subagent try to disprove each finding; a diff-scoped mode does the same for Critical and High findings in code reviews. | |
 | [grumpy-reviewer](skills/grumpy-reviewer/SKILL.md) | Adversarial, negative-only review of any document (specs, designs, policies, proposals, plans, contracts). Hunts defects, omissions, ambiguity and unstated assumptions, and grades each finding by severity and confidence. Works well on claude.ai. | |
-| [codex-review](skills/codex-review/SKILL.md) | Gets an independent, read-only review of the current diff from the OpenAI Codex CLI and saves it by severity. | Codex CLI |
+| [codex-review](skills/codex-review/SKILL.md) | Gets an independent, read-only review of the current diff from the OpenAI Codex CLI and saves it by severity. Also flags comments that excuse missing work. | Codex CLI |
 
 ### Git and GitHub
 
@@ -44,7 +44,7 @@ Each skill is a folder with a `SKILL.md` file. Copy the ones you want; none of t
 
 | Skill | What it does | Uses |
 | - | - | - |
-| [setup-audit](skills/setup-audit/SKILL.md) | Read-only audit of a Claude Code setup: `claude doctor`, plain-text secrets in config, failing or duplicate MCP servers, skills that don't load, broken rule links, drift between copies of a skill, stale or conflicting instructions (with `/doctor prompt-audit`), and skills with no baseline test. Written for Windows and PowerShell. | |
+| [setup-audit](skills/setup-audit/SKILL.md) | Read-only audit of a Claude Code setup: `claude doctor`, plain-text secrets in config, failing or duplicate MCP servers, skills that don't load, broken rule links, drift between copies of a skill, stale or conflicting instructions (with `/doctor prompt-audit`), skills with no baseline test, and a repo where `CLAUDE.md` and `AGENTS.md` can give Claude Code and Codex different rules. Written for Windows and PowerShell. | |
 | [video-review](skills/video-review/SKILL.md) | Turns YouTube videos or long transcripts into a checked list of changes worth making to your skills, rules and settings. | A browser tool for YouTube transcripts |
 | [tool-shelf](skills/tool-shelf/SKILL.md) | A checked shelf of outside agent skills and open-source apps (web design, diagrams, SEO, media, self-hosting), with install commands, licences and cautions. Links to them; copies nothing. | |
 

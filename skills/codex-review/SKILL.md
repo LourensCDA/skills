@@ -18,6 +18,7 @@ Get an independent review of the current diff from Codex. Do not edit code.
    If nothing is committed yet, use `--uncommitted` in place of `--base <integration-branch>`.
 4. If Codex rejects the model, retry once without `-c model=...`. Note which model ran.
 5. Save the result to `.ai/_reviews/<branch>-codex-review.md`. Use `/` → `-` in the branch name.
+6. Scan the added lines of the same diff for a comment that explains away missing work: `git diff <integration-branch>... | grep -inE '^\+.*(TODO|FIXME|not implemented|placeholder|stub|for now|simplified|skipp?ed|left as|in a real|out of scope)'` (plain `git diff` when nothing is committed). Read each hit. Where it shows a requirement that is not met, add a high finding to the review file with `source: comment scan`. A note about later work that has an owner or ticket is not a finding.
 
 ## Review file
 

@@ -14,7 +14,7 @@ You are the lead. You stay in the main conversation, keep it small, and hand eac
 
 There are exactly two, and no others:
 
-1. **After step 2**: show the finalised spec and wait for approval. (The clarifying questions in step 2 are a dialogue, not a stop point: each one waits for its answer.)
+1. **After step 2**: show the finalised spec and wait for approval. (The decision list in step 2 is a dialogue, not a stop point: it waits for the reply.)
 2. **After step 4b**: show the HTML plan summary (what the feature achieves, a diagram and UI examples) and wait for approval.
    With it, give the user the ready-to-paste `/goal` line from "Keep it running with /goal". Pasting that line counts as the approval.
 
@@ -37,7 +37,7 @@ Defaults. Override order, highest first: command arguments (`--model plan=opus`,
 | # | Step | Runs as | Model | Effort |
 |---|------|---------|-------|--------|
 | 1 | Spec and outcomes (draft) | lead | opus | medium |
-| 2 | Clarifying questions, one at a time, then finalise the spec | lead | opus | medium |
+| 2 | Clarifying decisions in one list, then finalise the spec | lead | opus | medium |
 | | **Stop 1: approve the spec** | | | |
 | 3 | Plan | Plan subagent | fable | medium |
 | 3b | Codex plan review | `codex` CLI, read-only | gpt-6-sol | medium |
@@ -92,27 +92,38 @@ Fable runs only the plan, the fallback reviewers and the security check for a co
 
 Write a draft `spec.md`: the problem and who has it; **outcomes** (3 to 7 results a user or the business can observe, each measurable or checkable); in scope and out of scope; acceptance criteria per outcome as yes/no checks; constraints (access control, data, compatibility). Say what and why, not how.
 
+**Speed, cost and size outcomes.** When an outcome is about how fast, how cheap or how small something is, measure the current value first. Record it in the spec as the baseline, with the command that measured it. Then set two numbers: the target that makes the outcome pass, and a stretch target ten times better than the baseline. A large target rules out small tuning, so the plan has to consider a different design. The stretch target is not an acceptance criterion. Step 9 reports the measured result against both numbers.
+
 Where something is unknown, make an informed guess if a reasonable default exists and it would not change scope, security or the user experience. Otherwise mark it `[NEEDS CLARIFICATION: the specific question]`. Do not show the draft for review yet; go straight to step 2.
 
-## Step 2. Clarifying questions, one at a time
+## Step 2. Clarifying decisions, in one list
 
-**Build the queue.** Scan the draft for gaps and ambiguities across: scope and behaviour, users and roles, data and entities, user flows, non-functional needs (performance, security, audit), integrations, edge cases and failure handling, constraints and trade-offs, terminology, and how done is measured. Include every `[NEEDS CLARIFICATION]` marker. Keep only questions whose answer would change the spec, the plan or the tests. Rank by impact times uncertainty and keep at most five. Do not show the queue.
+**Build the queue.** Scan the draft for gaps and ambiguities across: scope and behaviour, users and roles, data and entities, user flows, non-functional needs (performance, security, audit), integrations, edge cases and failure handling, constraints and trade-offs, terminology, and how done is measured. Include every `[NEEDS CLARIFICATION]` marker. Keep only questions whose answer would change the spec, the plan or the tests. Drop any question the repo can answer: read the code, config, schema, docs, handoff file and knowledge graph first, and write what you find into the spec as a fact. Rank by impact times uncertainty and keep at most five. Do not pad the list, and do not show the queue.
 
-**Ask one question per message, never a batch.** For each question:
+**Show the decisions in one message.** Reading and typing cost the user more than deciding does, so give statements to approve, not questions to answer:
 
-1. State the question in one sentence, with the part of the spec it affects.
-2. Give your recommended answer first, with a one or two sentence reason.
-3. Offer the choices: for a multiple-choice question, a table of 2 to 5 mutually exclusive options (A, B, C...) plus a short free-text answer; for an open question, a suggested answer and ask for a reply of five words or fewer.
-4. Tell the user they can reply with the option letter, "yes" or "recommended" to accept your recommendation, or their own short answer.
-5. Wait for the answer. If it is ambiguous, ask for a quick disambiguation; that does not count as a new question.
+1. Number each decision and write it as one statement of what you will do if nobody objects, for example "1. Imports run as a background job." Name the part of the spec it affects in a few words.
+2. Order by reach. A decision that would change the ones below it comes first.
+3. Under each statement, list the alternatives as lettered one-line options (`b`, `c`). The statement itself is option `a`. Give no reasons unless asked.
+4. Where no sensible default exists, write the item as a question, mark it `(open)` and ask for an answer of a few words.
+5. End with the reply key.
 
-**Write each answer in immediately**, before asking the next question:
+**Reply key**, shown as one line under the list:
 
-- Add `- Q: <question> -> A: <answer>` under `## Clarifications` / `### Session <date>` in `spec.md` (create the heading on the first answer).
-- Update the section the answer affects (outcome, acceptance criterion, scope, data, constraint) and remove the matching `[NEEDS CLARIFICATION]` marker. Replace any statement the answer contradicts; do not leave both.
-- Save the file. Later questions may change because of this answer, so re-check the queue before asking the next one.
+- `ok` accepts every decision.
+- `3b` takes alternative `b` for decision 3 and accepts the rest. Several codes apply together (`2b 5c`).
+- `3?` shows the reason and the trade-offs for decision 3 and changes nothing.
+- Any other text is read as an answer in the user's own words.
 
-**Stop asking when** the queue is empty, five questions have been asked, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
+**After the reply**, say in one line what was accepted and what changed. If a change affects other decisions, show only those again, with the same numbers. Stop after three rounds: anything still open becomes a stated assumption, or a blocker for stop 1.
+
+**Write the answers in immediately:**
+
+- Add `- Q: <the decision> -> A: <accepted, or the option chosen>` under `## Clarifications` / `### Session <date>` in `spec.md` (create the heading on the first answer).
+- Update the section each answer affects (outcome, acceptance criterion, scope, data, constraint) and remove the matching `[NEEDS CLARIFICATION]` marker. Replace any statement an answer contradicts; do not leave both.
+- Save the file.
+
+**Stop asking when** no decision is open, three rounds have passed, or the user says "done", "good" or "no more". If there was nothing worth asking, say so in one line and move on.
 
 **Finalise the spec.** Resolve every remaining marker with a stated assumption under `## Assumptions`, check the spec for contradictions and leftover placeholders, and confirm each outcome has acceptance criteria.
 
@@ -133,7 +144,7 @@ Where something is unknown, make an informed guess if a reasonable default exist
 Before any tasks are written, have Codex review the plan read-only. From the repo root:
 
 ```bash
-codex exec -m gpt-6-sol -s read-only -c model_reasoning_effort='"medium"' "Review <root>/<slug>/plan.md against <root>/<slug>/spec.md and the code it touches. Check scope against the outcomes, wrong assumptions about the existing code and library versions, architecture, access control and security, migrations and compatibility, test strategy, rollback, and anything simpler that would meet the same outcomes. Report findings as blocker, high, medium or low, each with the plan section, evidence from the repo, and a recommendation. Do not edit files."
+codex exec -m gpt-6-sol -s read-only -c model_reasoning_effort='"medium"' "Review <root>/<slug>/plan.md against <root>/<slug>/spec.md and the code it touches. First check whether meeting the spec's outcomes would solve the problem the spec states, and report a blocker if it would not. Then check scope against the outcomes, wrong assumptions about the existing code and library versions, architecture, access control and security, migrations and compatibility, test strategy, rollback, and anything simpler that would meet the same outcomes. Report findings as blocker, high, medium or low, each with the plan section, evidence from the repo, and a recommendation. Do not edit files."
 ```
 
 Save the output to `plan-review.md` with the model, date and the plan's hash.
@@ -188,7 +199,7 @@ Write `plan-summary.html`: one short, self-contained page (inline CSS and SVG, n
 Sections, in this order:
 
 1. **What it achieves**: the feature name and two or three sentences on the problem and the result. Then the outcomes as a short list, one line each, in plain words.
-2. **Decisions for you**: only if something was held from step 3c. One line each: the recommended option and the alternative.
+2. **Decisions for you**: only if something was held from step 3c. Use the step 2 format: numbered, the widest-reaching first, one line each as a statement of the recommended option, with the alternatives lettered (`b`, `c`) and the reply key under the list.
 3. **How it works**: one simple diagram (inline SVG) of the main flow, with at most about 8 boxes, and three to five lines on the approach. Add a second diagram only if the data model changes.
 4. **UI examples**: one rendered HTML/CSS mockup per main screen or component that is added or changed, in its main state with realistic sample data, using the repo's own theme. Show an empty or error state only where it matters to the user. At most three mockups; name any other changed screens in one line. Below each, one line: which roles see it. If the feature has no UI, say so in one line.
 5. **At a glance**: one line each for the number of tasks (and how many are `risk`), whether the plan review changed anything, and the main risk.
@@ -210,7 +221,7 @@ A rule from the repo's design system wins over this list.
 
 Render the page once to check that it displays correctly and reads in about 3 minutes; if it runs long, cut words, not mockups. The Markdown files stay the source of truth: if the user asks for changes, update `plan.md` / `tasks.md` first and regenerate the HTML.
 
-**Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them. This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
+**Stop 2.** Give the user `plan-summary.html` and a three or four line message naming any decisions waiting for them (they answer with the step 2 reply codes, such as `ok` or `3b`). This is the last chance to ask anything, so raise every open point now. Continue when the user approves; apply their answers to `plan.md` and `tasks.md`, and regenerate the HTML, first. The approved UI designs are the reference that the UI tasks are built and checked against.
 
 ## Step 5 and 6. Implement and test, task by task
 
@@ -240,6 +251,14 @@ codex review --base <integration-branch> -c model='"gpt-6-sol"' -c model_reasoni
 
 Use `--uncommitted` if nothing is committed. Save the output to `review.md` under `## Code review` with the diff hash, model, date and findings as blocker / high / medium / low, each with file, line, evidence and recommendation.
 
+**Excuse comments.** Before the review, scan the added lines of the diff for a comment that explains away missing work:
+
+```bash
+git diff <integration-branch>... | grep -inE '^\+.*(TODO|FIXME|not implemented|placeholder|stub|for now|simplified|skipp?ed|left as|in a real|out of scope)'
+```
+
+Check each hit against the done checks of the task that owns the file. Where a requirement is not met, record a high finding in `review.md` with `source: comment scan`, the file and line, and the requirement. A hit that is only a note about later work, with an owner or ticket, is not a finding.
+
 **If Codex is unavailable** (not installed, not signed in, or erroring after one retry): run the review as a read-only subagent in a fresh context, on `fable` at medium effort. Brief it with the diff against the integration branch, the spec, the plan and the repo's rules, and ask for correctness, security and authorization, data integrity, compatibility and test gaps, using the same severity format. Mark the section `mode: degraded (not independent)` with the model used. For `risk` work, say in the summary that the review was not independent.
 
 ## Step 7b. Security check (vibe-security)
@@ -261,6 +280,7 @@ Write `summary.md` and show it:
 
 - outcomes: met / partly / not met, with the evidence for each;
 - tasks done, skipped or blocked, with the reason for each blocked one;
+- for each speed, cost or size outcome: the baseline, the measured result, the target and the stretch target, and the largest remaining cost if the stretch was missed;
 - tests run and their results;
 - attribution check: the last result line of the command for the commits on the branch, and for any PR, issue or comment posted (PASS, or what was removed);
 - app checks (`/verify`): which outcomes were checked in the running app, the evidence, and which were not and why;
